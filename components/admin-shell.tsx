@@ -12,7 +12,7 @@ import { useRequireUser } from "./app-shell";
 import { Icon, type IconName } from "./icons";
 import { Logo } from "./logo";
 import { toast } from "./providers";
-import { Button, Chip, LinkButton, LoadingBlock, Sheet, cn } from "./ui";
+import { Button, Chip, ErrorState, LinkButton, LoadingBlock, Sheet, cn } from "./ui";
 
 const sections: { href: string; label: string; icon: IconName }[] = [
   { href: "/admin", label: "Ringkasan", icon: "home" },
@@ -24,7 +24,7 @@ const sections: { href: string; label: string; icon: IconName }[] = [
 ];
 
 export function AdminShell({ children }: { children: ReactNode }) {
-  const { user, profile, isAdmin, loading } = useRequireUser();
+  const { user, profile, isAdmin, loading, loggingOut, profileError, retryProfile, logOut } = useRequireUser();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const settings = useDoc<PointsSettings>(isAdmin ? "settings/points" : null);
@@ -33,10 +33,23 @@ export function AdminShell({ children }: { children: ReactNode }) {
     if (isAdmin && settings.data === null) saveSettings(DEFAULT_SETTINGS).catch(() => {});
   }, [isAdmin, settings.data]);
 
-  if (loading || !user) {
+  if (loading || loggingOut || !user) {
     return (
       <div className="grid min-h-dvh place-items-center">
-        <LoadingBlock label="Memeriksa akses admin..." />
+        <LoadingBlock label={loggingOut ? "Keluar dari akun..." : "Memeriksa akses admin..."} />
+      </div>
+    );
+  }
+  if (profileError && !profile) {
+    return (
+      <div className="mx-auto grid min-h-dvh max-w-md content-center gap-4 px-4 py-8">
+        <ErrorState title="Profil admin belum bisa dibuka" onRetry={retryProfile}>
+          {profileError}
+        </ErrorState>
+        <Button variant="ghost" onClick={() => logOut()}>
+          <Icon name="logout" size={18} />
+          Keluar dari akun
+        </Button>
       </div>
     );
   }

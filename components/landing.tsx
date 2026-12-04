@@ -15,7 +15,8 @@ import { BottleTrio } from "./bottle-art";
 import { FabricBackdrop } from "./fabric-backdrop";
 import { Icon, KainMark } from "./icons";
 import { Logo } from "./logo";
-import { Mascot } from "./mascot";
+import { Mascot, MascotDance } from "./mascot";
+import { TeamCredits } from "./team-credits";
 import { Button, Chip, LinkButton, Points } from "./ui";
 
 const DEMO_CAPACITY = 12;
@@ -82,6 +83,9 @@ export function Landing() {
                 Hadiah
               </a>
             )}
+            <a href="#credit" className="hidden min-h-11 items-center transition-colors hover:text-ink md:inline-flex">
+              Tim
+            </a>
             <a href="#tentang" className="hidden min-h-11 items-center transition-colors hover:text-ink md:inline-flex">
               Tentang
             </a>
@@ -203,7 +207,7 @@ export function Landing() {
                 transition={{ type: "spring", stiffness: 170, damping: 16, delay: 0.1 }}
                 className="pointer-events-none absolute left-5 top-0 z-0 origin-bottom -rotate-6 md:-left-11 md:top-2 md:origin-[80%_80%] md:-rotate-[18deg]"
               >
-                <Mascot pose="idle" size={160} mobileSize={128} float={false} />
+                <Mascot pose="peek" size={160} mobileSize={128} float={false} />
               </motion.div>
 
               <div className="patch relative z-10 p-5 sm:p-6">
@@ -283,6 +287,8 @@ export function Landing() {
         </section>
       )}
 
+      <TeamCredits />
+
       <footer id="tentang" className="scroll-mt-16 border-t border-edge/30 px-4 py-10 text-sm text-ink-soft sm:px-6">
         <div className="mx-auto flex max-w-5xl flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
@@ -359,7 +365,11 @@ function Calculator({ tiers, expiryMinutes }: { tiers: ReturnType<typeof sortTie
 
           <div className="patch mt-5 flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5" aria-live="polite">
             <div className="flex items-center gap-3.5 sm:gap-4">
-              <Mascot pose={total > 0 ? "cheer" : "idle"} size={114} mobileSize={86} />
+              {total > 0 ? (
+                <MascotDance size={126} mobileSize={92} />
+              ) : (
+                <Mascot pose="ready" size={114} mobileSize={86} />
+              )}
               <div>
                 <p className="text-sm text-ink-soft">
                   {dropped.length === 0

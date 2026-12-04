@@ -8,7 +8,7 @@ import { useAuth } from "@/lib/auth-context";
 import { ClaimBanner, CelebrationOverlay } from "./claims";
 import { Icon, type IconName } from "./icons";
 import { Logo } from "./logo";
-import { LoadingBlock, Points, cn } from "./ui";
+import { Button, ErrorState, LoadingBlock, Points, cn } from "./ui";
 
 const items: { href: string; label: string; icon: IconName }[] = [
   { href: "/dashboard", label: "Dashboard", icon: "home" },
@@ -33,20 +33,36 @@ export function useRequireUser() {
   const here = search ? `${pathname}?${search}` : pathname;
 
   useEffect(() => {
-    if (!auth.loading && !auth.user) router.replace(`/masuk?next=${encodeURIComponent(here)}`);
-  }, [auth.loading, auth.user, router, here]);
+    if (!auth.loading && !auth.user && !auth.loggingOut) {
+      router.replace(`/masuk?next=${encodeURIComponent(here)}`);
+    }
+  }, [auth.loading, auth.user, auth.loggingOut, router, here]);
 
   return auth;
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { user, profile, loading } = useRequireUser();
+  const { user, profile, loading, loggingOut, profileError, retryProfile, logOut } = useRequireUser();
   const pathname = usePathname();
 
-  if (loading || !user || !profile) {
+  if (loading || loggingOut || !user) {
     return (
       <div className="grid min-h-dvh place-items-center">
-        <LoadingBlock label="Membuka akunmu..." />
+        <LoadingBlock label={loggingOut ? "Keluar dari akun..." : "Membuka akunmu..."} />
+      </div>
+    );
+  }
+
+  if (!profile) {
+    return (
+      <div className="mx-auto grid min-h-dvh max-w-md content-center gap-4 px-4 py-8">
+        <ErrorState title="Profil akun belum bisa dibuka" onRetry={retryProfile}>
+          {profileError ?? "Terjadi kendala saat menyiapkan data akunmu. Coba muat ulang sebentar lagi."}
+        </ErrorState>
+        <Button variant="ghost" onClick={() => logOut()}>
+          <Icon name="logout" size={18} />
+          Keluar dari akun
+        </Button>
       </div>
     );
   }

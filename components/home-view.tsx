@@ -117,7 +117,7 @@ export function HomeView() {
             </p>
           </div>
           <div className="flex justify-center sm:justify-end">
-            <Mascot pose="cheer" size={142} mobileSize={112} halo />
+            <Mascot pose="hero" size={142} mobileSize={112} halo />
           </div>
         </motion.div>
 

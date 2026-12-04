@@ -14,6 +14,7 @@ import { BinArt } from "./bin-art";
 import { Countdown } from "./countdown";
 import { Icon } from "./icons";
 import { Logo } from "./logo";
+import { Mascot, MascotDance } from "./mascot";
 import { Button, EmptyState, ErrorState, FillGauge, LoadingBlock, Points } from "./ui";
 
 export function BinScreen() {
@@ -159,8 +160,11 @@ function Screen({ id }: { id: string }) {
                     Taruh botol di atas alas. Sensor sedang membaca tinggi botolmu.
                   </p>
                 </div>
-                <div className="rounded-full bg-card p-0.5 text-ink">
-                  <Countdown expiresAt={session.expiresAt} totalMs={settings.sessionExpiryMinutes * 60_000} size={64} label="Sisa waktu sambungan" />
+                <div className="flex items-center gap-3">
+                  <Mascot pose="twist" size={96} mobileSize={76} halo />
+                  <div className="rounded-full bg-card p-0.5 text-ink">
+                    <Countdown expiresAt={session.expiresAt} totalMs={settings.sessionExpiryMinutes * 60_000} size={64} label="Sisa waktu sambungan" />
+                  </div>
                 </div>
               </motion.div>
             ) : pending ? (
@@ -179,8 +183,11 @@ function Screen({ id }: { id: string }) {
                   </p>
                   <p className="mt-1 text-on-fill/85">Buka aplikasi dan klaim sebelum hitung mundur habis.</p>
                 </div>
-                <div className="rounded-full bg-card p-0.5 text-ink">
-                  <Countdown expiresAt={pending.expiresAt} totalMs={settings.depositExpiryMinutes * 60_000} size={64} label="Batas klaim" />
+                <div className="flex items-center gap-3">
+                  <MascotDance size={112} mobileSize={86} />
+                  <div className="rounded-full bg-card p-0.5 text-ink">
+                    <Countdown expiresAt={pending.expiresAt} totalMs={settings.depositExpiryMinutes * 60_000} size={64} label="Batas klaim" />
+                  </div>
                 </div>
               </motion.div>
             ) : (
@@ -191,9 +198,7 @@ function Screen({ id }: { id: string }) {
                 exit={{ opacity: 0 }}
                 className="patch p-6"
               >
-                <span className="inline-block text-fill">
-                  <Icon name="bottle" size={44} />
-                </span>
+                <Mascot pose="ready" size={114} mobileSize={88} />
                 <h2 className="mt-2 text-3xl sm:text-4xl md:text-5xl">Siap menerima botol</h2>
                 <p className="mt-2 max-w-md text-lg text-ink-soft">
                   Scan QR di samping dulu supaya poin dari botol di alas tercatat atas namamu.

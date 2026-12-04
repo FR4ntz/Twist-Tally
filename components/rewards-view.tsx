@@ -8,6 +8,7 @@ import { useCelebration } from "@/lib/celebrate";
 import { useCollection } from "@/lib/hooks";
 import type { Redemption, Reward, WithId } from "@/lib/types";
 import { KainMark } from "./icons";
+import { Mascot } from "./mascot";
 import { toast } from "./providers";
 import { VoucherSheet } from "./rows";
 import { Button, Chip, EmptyState, ErrorState, LinkButton, LoadingBlock, PageTitle, Points, Sheet, cn } from "./ui";
@@ -54,7 +55,10 @@ export function RewardsView({ embedded = false }: { embedded?: boolean }) {
       </PageTitle>
 
       <div className="patch mb-5 flex items-center justify-between gap-3 px-4 py-3">
-        <span className="text-ink-soft">Saldomu</span>
+        <div className="flex items-center gap-3">
+          <Mascot pose="twist" size={70} mobileSize={56} float={false} />
+          <span className="font-bold text-ink-soft">Saldomu</span>
+        </div>
         <Points value={balance} size={22} className="text-2xl" />
       </div>
 

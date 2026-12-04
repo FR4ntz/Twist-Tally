@@ -3,20 +3,16 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
-import { authErrorMessage, useAuth } from "@/lib/auth-context";
+import { useEffect, useId, useState, type FormEvent } from "react";
+import { authErrorCode, authErrorMessage, safeNext, useAuth } from "@/lib/auth-context";
 import heroStationImg from "@/public/images/hero-recycle-station.jpg";
 import { FabricBackdrop } from "./fabric-backdrop";
 import { Icon } from "./icons";
 import { Logo } from "./logo";
 import { Mascot } from "./mascot";
-import { Button, Field, Tabs } from "./ui";
+import { Button, ErrorState, Field, LoadingBlock, Tabs, cn } from "./ui";
 
 type Mode = "masuk" | "daftar";
-
-function safeNext(value: string | null): string {
-  return value && value.startsWith("/") && !value.startsWith("//") ? value : "/dashboard";
-}
 
 function GoogleMark() {
   return (
@@ -44,38 +40,82 @@ function GoogleMark() {
 export function AuthForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const { user, loading, signIn, signInWithGoogle, register } = useAuth();
+  const {
+    user,
+    profile,
+    loading,
+    profileError,
+    retryProfile,
+    signIn,
+    signInWithGoogle,
+    signInWithGoogleRedirect,
+    register,
+    resetPassword,
+    logOut,
+  } = useAuth();
   const next = safeNext(params.get("next"));
+  const passwordId = useId();
+  const passwordErrorId = useId();
 
   const [mode, setMode] = useState<Mode>(params.get("mode") === "daftar" ? "daftar" : "masuk");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [resetMode, setResetMode] = useState(false);
+  const [resetSent, setResetSent] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string>("");
   const [fieldErrors, setFieldErrors] = useState<{ name?: string; email?: string; password?: string }>({});
 
   useEffect(() => {
-    if (!loading && user) router.replace(next);
-  }, [loading, user, router, next]);
+    if (!loading && user && profile) router.replace(next);
+  }, [loading, user, profile, router, next]);
+
+  function switchMode(nextMode: Mode) {
+    if (busy || googleBusy) return;
+    setMode(nextMode);
+    setResetMode(false);
+    setResetSent(null);
+    setError(null);
+    setErrorCode("");
+    setFieldErrors({});
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     const errors: typeof fieldErrors = {};
-    if (mode === "daftar" && name.trim().length < 2) errors.name = "Isi nama minimal 2 huruf.";
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) errors.email = "Isi email yang valid, contoh: nama@kampus.ac.id";
-    if (password.length < 6) errors.password = "Kata sandi minimal 6 karakter.";
+    const cleanName = name.trim();
+    const cleanEmail = email.trim();
+
+    if (!resetMode && mode === "daftar") {
+      if (cleanName.length < 2) errors.name = "Isi nama minimal 2 huruf.";
+      else if (cleanName.length > 60) errors.name = "Nama maksimal 60 karakter.";
+    }
+    if (!/^\S+@\S+\.\S+$/.test(cleanEmail)) errors.email = "Isi email yang valid, contoh: nama@kampus.ac.id";
+    if (!resetMode && password.length < 6) errors.password = "Kata sandi minimal 6 karakter.";
+
     setFieldErrors(errors);
     setError(null);
+    setErrorCode("");
+    setResetSent(null);
     if (Object.keys(errors).length > 0) return;
 
     setBusy(true);
     try {
-      if (mode === "daftar") await register(name.trim(), email.trim(), password);
-      else await signIn(email.trim(), password);
+      if (resetMode) {
+        await resetPassword(cleanEmail);
+        setResetSent(`Jika ${cleanEmail} terdaftar, tautan reset kata sandi telah dikirim. Cek kotak masuk atau folder spam.`);
+        setBusy(false);
+        return;
+      }
+      if (mode === "daftar") await register(cleanName, cleanEmail, password);
+      else await signIn(cleanEmail, password);
       router.replace(next);
     } catch (err) {
+      setErrorCode(authErrorCode(err));
       setError(authErrorMessage(err));
       setBusy(false);
     }
@@ -83,16 +123,33 @@ export function AuthForm() {
 
   async function handleGoogle() {
     setError(null);
+    setErrorCode("");
     setFieldErrors({});
     setGoogleBusy(true);
     try {
       await signInWithGoogle();
       router.replace(next);
     } catch (err) {
+      setErrorCode(authErrorCode(err));
       setError(authErrorMessage(err));
       setGoogleBusy(false);
     }
   }
+
+  async function handleGoogleRedirect() {
+    setError(null);
+    setErrorCode("");
+    setGoogleBusy(true);
+    try {
+      await signInWithGoogleRedirect();
+    } catch (err) {
+      setErrorCode(authErrorCode(err));
+      setError(authErrorMessage(err));
+      setGoogleBusy(false);
+    }
+  }
+
+  const passwordNote = fieldErrors.password ?? (mode === "daftar" ? "Minimal 6 karakter." : undefined);
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1fr_1.1fr]">
@@ -129,84 +186,205 @@ export function AuthForm() {
           </Link>
           <Logo />
         </div>
-        <div className="patch p-5 sm:p-7">
-          <Tabs
-            label="Masuk atau buat akun"
-            value={mode}
-            onChange={(m) => {
-              setMode(m);
-              setError(null);
-              setFieldErrors({});
-            }}
-            tabs={[
-              { id: "masuk", label: "Masuk" },
-              { id: "daftar", label: "Buat akun" },
-            ]}
-          />
 
-          <div className="mt-5 grid gap-4">
-            <Button
-              variant="ghost"
-              loading={googleBusy}
-              disabled={busy}
-              onClick={handleGoogle}
-              className="w-full border-ink/30 bg-card font-bold text-ink hover:border-ink"
-            >
-              {!googleBusy && <GoogleMark />}
-              {mode === "daftar" ? "Daftar dengan Google" : "Masuk dengan Google"}
+        {user && profileError ? (
+          <div className="patch grid gap-4 p-5 sm:p-7">
+            <ErrorState title="Profil akun belum siap" onRetry={retryProfile}>
+              {profileError}
+            </ErrorState>
+            <Button variant="ghost" onClick={() => logOut()}>
+              <Icon name="logout" size={18} />
+              Keluar dari akun
             </Button>
-
-            <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-wider text-ink-soft">
-              <span className="h-px flex-1 bg-edge/35" aria-hidden="true" />
-              <span>atau pakai email</span>
-              <span className="h-px flex-1 bg-edge/35" aria-hidden="true" />
-            </div>
           </div>
+        ) : user && loading ? (
+          <div className="patch p-7">
+            <LoadingBlock label="Membuka akunmu..." />
+          </div>
+        ) : (
+          <div className="patch p-5 sm:p-7">
+            <Tabs
+              label="Masuk atau buat akun"
+              value={mode}
+              onChange={switchMode}
+              tabs={[
+                { id: "masuk", label: "Masuk" },
+                { id: "daftar", label: "Buat akun" },
+              ]}
+            />
 
-          <form onSubmit={submit} noValidate className="mt-4 grid gap-4" id={`panel-${mode}`} role="tabpanel" aria-labelledby={`tab-${mode}`}>
-            {mode === "daftar" && (
+            {!resetMode && (
+              <div className="mt-5 grid gap-4">
+                <Button
+                  variant="ghost"
+                  loading={googleBusy}
+                  disabled={busy}
+                  onClick={handleGoogle}
+                  className="w-full border-ink/30 bg-card font-bold text-ink hover:border-ink"
+                >
+                  {!googleBusy && <GoogleMark />}
+                  {mode === "daftar" ? "Daftar dengan Google" : "Masuk dengan Google"}
+                </Button>
+
+                <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-wider text-ink-soft">
+                  <span className="h-px flex-1 bg-edge/35" aria-hidden="true" />
+                  <span>atau pakai email</span>
+                  <span className="h-px flex-1 bg-edge/35" aria-hidden="true" />
+                </div>
+              </div>
+            )}
+
+            <form
+              onSubmit={submit}
+              noValidate
+              className="mt-4 grid gap-4"
+              id={`panel-${mode}`}
+              role="tabpanel"
+              aria-labelledby={`tab-${mode}`}
+            >
+              {resetMode && (
+                <div className="rounded-[12px] border border-edge/40 bg-paper-deep/65 px-3.5 py-2.5 text-sm text-ink-soft">
+                  Masukkan email akunmu untuk menerima tautan pengaturan ulang kata sandi.
+                </div>
+              )}
+
+              {!resetMode && mode === "daftar" && (
+                <Field
+                  label="Nama"
+                  name="name"
+                  autoComplete="name"
+                  maxLength={60}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  error={fieldErrors.name}
+                  disabled={busy || googleBusy}
+                />
+              )}
+
               <Field
-                label="Nama"
-                name="name"
-                autoComplete="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                error={fieldErrors.name}
-                disabled={googleBusy}
+                label="Email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                inputMode="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                error={fieldErrors.email}
+                disabled={busy || googleBusy}
               />
-            )}
-            <Field
-              label="Email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              inputMode="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              error={fieldErrors.email}
-              disabled={googleBusy}
-            />
-            <Field
-              label="Kata sandi"
-              name="password"
-              type="password"
-              autoComplete={mode === "daftar" ? "new-password" : "current-password"}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              error={fieldErrors.password}
-              hint={mode === "daftar" ? "Minimal 6 karakter." : undefined}
-              disabled={googleBusy}
-            />
-            {error && (
-              <p role="alert" className="rounded-[10px] border-2 border-danger bg-danger-soft px-3.5 py-2.5 text-sm font-bold">
-                {error}
-              </p>
-            )}
-            <Button type="submit" loading={busy} disabled={googleBusy} className="mt-1">
-              {mode === "daftar" ? "Buat akun" : "Masuk"}
-            </Button>
-          </form>
-        </div>
+
+              {!resetMode && (
+                <div className="grid gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor={passwordId} className="text-sm font-bold">
+                      Kata sandi
+                    </label>
+                    {mode === "masuk" && (
+                      <button
+                        type="button"
+                        disabled={busy || googleBusy}
+                        onClick={() => {
+                          setResetMode(true);
+                          setError(null);
+                          setErrorCode("");
+                          setFieldErrors({});
+                          setResetSent(null);
+                        }}
+                        className="min-h-11 px-1 text-xs font-bold text-denim underline underline-offset-4 hover:text-ink disabled:opacity-50"
+                      >
+                        Lupa kata sandi?
+                      </button>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <input
+                      id={passwordId}
+                      name="password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete={mode === "daftar" ? "new-password" : "current-password"}
+                      aria-invalid={fieldErrors.password ? true : undefined}
+                      aria-describedby={passwordNote ? passwordErrorId : undefined}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      disabled={busy || googleBusy}
+                      className={cn(
+                        "min-h-12 w-full rounded-[10px] border-2 border-edge bg-card pl-3.5 pr-12 text-base text-ink",
+                        "placeholder:text-ink-soft/80 disabled:opacity-60 aria-[invalid=true]:border-danger",
+                      )}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+                      aria-pressed={showPassword}
+                      className="absolute right-1 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-[8px] text-ink-soft transition hover:bg-paper-deep hover:text-ink"
+                    >
+                      <Icon name={showPassword ? "eyeOff" : "eye"} size={20} />
+                    </button>
+                  </div>
+                  {passwordNote && (
+                    <p
+                      id={passwordErrorId}
+                      className={cn("text-sm", fieldErrors.password ? "font-bold text-danger" : "text-ink-soft")}
+                    >
+                      {passwordNote}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {resetSent && (
+                <p role="status" className="rounded-[10px] border-2 border-fill bg-denim-soft px-3.5 py-2.5 text-sm font-bold text-ink">
+                  {resetSent}
+                </p>
+              )}
+
+              {error && (
+                <div role="alert" className="grid gap-2 rounded-[10px] border-2 border-danger bg-danger-soft px-3.5 py-2.5 text-sm font-bold">
+                  <p>{error}</p>
+                  {errorCode === "auth/email-already-in-use" && mode === "daftar" && (
+                    <button
+                      type="button"
+                      onClick={() => switchMode("masuk")}
+                      className="w-fit text-left text-xs font-black text-ink underline underline-offset-4"
+                    >
+                      Pindah ke tab Masuk
+                    </button>
+                  )}
+                  {errorCode === "auth/popup-blocked" && (
+                    <button
+                      type="button"
+                      onClick={handleGoogleRedirect}
+                      className="w-fit text-left text-xs font-black text-ink underline underline-offset-4"
+                    >
+                      Login Google layar penuh
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <Button type="submit" loading={busy} disabled={googleBusy} className="mt-1">
+                {resetMode ? "Kirim tautan reset" : mode === "daftar" ? "Buat akun" : "Masuk"}
+              </Button>
+
+              {resetMode && (
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => {
+                    setResetMode(false);
+                    setError(null);
+                    setErrorCode("");
+                    setFieldErrors({});
+                    setResetSent(null);
+                  }}
+                >
+                  Kembali ke halaman Masuk
+                </Button>
+              )}
+            </form>
+          </div>
+        )}
       </div>
     </div>
   );

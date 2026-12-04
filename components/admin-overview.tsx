@@ -110,7 +110,7 @@ export function AdminOverview() {
               </p>
             </div>
             <div className="flex items-end justify-center gap-3 sm:justify-end">
-              <Mascot pose="idle" size={142} halo />
+              <Mascot pose="ready" size={142} halo />
               <BottleTrio scale={0.46} className="hidden sm:block" />
             </div>
           </div>

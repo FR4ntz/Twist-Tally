@@ -27,6 +27,10 @@ export function ProfileView({ embedded = false }: { embedded?: boolean }) {
       setError("Isi nama minimal 2 huruf.");
       return;
     }
+    if (clean.length > 60) {
+      setError("Nama maksimal 60 karakter.");
+      return;
+    }
     setError(null);
     setBusy(true);
     try {
@@ -60,7 +64,7 @@ export function ProfileView({ embedded = false }: { embedded?: boolean }) {
       </dl>
 
       <form onSubmit={save} noValidate className="patch grid gap-4 p-5">
-        <Field label="Nama" value={name} onChange={(e) => setName(e.target.value)} error={error} autoComplete="name" />
+        <Field label="Nama" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} error={error} autoComplete="name" />
         <Field label="Email" value={profile.email} readOnly hint="Email dipakai untuk masuk dan tidak bisa diubah di sini." />
         <Button type="submit" loading={busy} disabled={name.trim() === profile.name}>
           Simpan nama
