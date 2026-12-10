@@ -1,11 +1,26 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type ChangeEvent, type FormEvent } from "react";
 import { deleteReward, saveReward, seedSampleRewards } from "@/lib/actions";
 import { useCollection } from "@/lib/hooks";
+import { imageFileToDataUrl } from "@/lib/image";
 import type { Reward, WithId } from "@/lib/types";
 import { toast } from "./providers";
-import { Button, Chip, ConfirmSheet, EmptyState, ErrorState, Field, LoadingBlock, PageTitle, Points, Sheet, Switch, TextArea } from "./ui";
+import {
+  Button,
+  Chip,
+  ConfirmSheet,
+  EmptyState,
+  ErrorState,
+  Field,
+  LoadingBlock,
+  PageTitle,
+  Points,
+  Sheet,
+  Switch,
+  TextArea,
+  cn,
+} from "./ui";
 
 type Draft = {
   id: string | null;
@@ -26,6 +41,25 @@ export function AdminRewards() {
   const [removing, setRemoving] = useState<WithId<Reward> | null>(null);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({});
+  const [processing, setProcessing] = useState(false);
+
+  async function pickImage(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    setProcessing(true);
+    setErrors((e) => ({ ...e, imageUrl: undefined }));
+    try {
+      const imageUrl = await imageFileToDataUrl(file);
+      setDraft((d) => (d ? { ...d, imageUrl } : d));
+    } catch (error) {
+      setErrors((e) => ({ ...e, imageUrl: error instanceof Error ? error.message : "Gambar gagal diproses." }));
+    } finally {
+      // Dikosongkan agar file yang sama bisa dipilih lagi.
+      input.value = "";
+      setProcessing(false);
+    }
+  }
 
   const open = (reward?: WithId<Reward>) => {
     setErrors({});
@@ -55,7 +89,9 @@ export function AdminRewards() {
     if (!draft.category.trim()) next.category = "Isi kategori, contoh: Merchandise.";
     if (!Number.isInteger(cost) || cost < 1) next.pointsCost = "Isi harga dalam poin, bilangan bulat minimal 1.";
     if (!Number.isInteger(stock) || stock < 0) next.stock = "Isi stok, bilangan bulat 0 atau lebih.";
-    if (draft.imageUrl.trim() && !/^(https?:\/\/|\/)/.test(draft.imageUrl.trim())) next.imageUrl = "Alamat gambar diawali https:// atau / (untuk file di folder public).";
+    if (draft.imageUrl.trim() && !/^(https?:\/\/|\/|data:image\/)/.test(draft.imageUrl.trim())) {
+      next.imageUrl = "Alamat gambar diawali https:// atau / (untuk file di folder public).";
+    }
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
@@ -122,34 +158,50 @@ export function AdminRewards() {
         <ErrorState title="Hadiah belum bisa dimuat">Periksa koneksi internet, lalu muat ulang halaman.</ErrorState>
       ) : rewards.data && rewards.data.length > 0 ? (
         <ul className="grid gap-3">
-          {rewards.data.map((r) => (
-            <li key={r.id} className="patch flex flex-wrap items-center justify-between gap-3 p-4">
-              {r.imageUrl && (
-                // Alamat gambar diisi admin dan bisa dari host mana pun, jadi tidak lewat next/image.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={r.imageUrl} alt="" width={96} height={60} className="aspect-[8/5] w-24 shrink-0 rounded-[8px] bg-paper-deep object-cover" />
-              )}
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-display text-2xl font-black leading-tight">{r.name}</p>
-                  {r.isSample && <Chip>Contoh</Chip>}
-                  {!r.active && <Chip tone="danger">Nonaktif</Chip>}
+          {rewards.data.map((r) => {
+            const soldOut = r.stock <= 0;
+            return (
+              <li
+                key={r.id}
+                className={cn("patch flex flex-wrap items-center justify-between gap-3 p-4", soldOut && "patch-linen")}
+              >
+                {r.imageUrl && (
+                  // Alamat gambar diisi admin dan bisa dari host mana pun, jadi tidak lewat next/image.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={r.imageUrl}
+                    alt=""
+                    width={96}
+                    height={60}
+                    className={cn(
+                      "aspect-[8/5] w-24 shrink-0 rounded-[8px] bg-paper-deep object-cover",
+                      soldOut && "opacity-45 grayscale",
+                    )}
+                  />
+                )}
+                <div className="min-w-0 flex-1 basis-40">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className={cn("font-display text-2xl font-black leading-tight", soldOut && "text-ink-soft")}>{r.name}</p>
+                    {soldOut && <Chip tone="danger">Stok habis</Chip>}
+                    {r.isSample && <Chip>Contoh</Chip>}
+                    {!r.active && <Chip tone="danger">Nonaktif</Chip>}
+                  </div>
+                  <p className="text-sm text-ink-soft">
+                    {r.category} · stok {r.stock}
+                  </p>
                 </div>
-                <p className="text-sm text-ink-soft">
-                  {r.category} · stok {r.stock}
-                </p>
-              </div>
-              <Points value={r.pointsCost} size={20} className="text-xl" />
-              <div className="flex gap-2">
-                <Button size="sm" variant="ghost" onClick={() => open(r)}>
-                  Ubah
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setRemoving(r)}>
-                  Hapus
-                </Button>
-              </div>
-            </li>
-          ))}
+                <Points value={r.pointsCost} size={20} className="text-xl" />
+                <div className="flex gap-2">
+                  <Button size="sm" variant="ghost" onClick={() => open(r)}>
+                    Ubah
+                  </Button>
+                  <Button size="sm" variant="danger-ghost" onClick={() => setRemoving(r)}>
+                    Hapus
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       ) : (
         <EmptyState
@@ -209,17 +261,50 @@ export function AdminRewards() {
                 error={errors.stock}
               />
             </div>
-            <Field
-              label="Alamat gambar (opsional)"
-              type="text"
-              inputMode="url"
-              value={draft.imageUrl}
-              onChange={(e) => setDraft({ ...draft, imageUrl: e.target.value })}
-              error={errors.imageUrl}
-              hint="Tempel tautan https://... atau jalur file di folder public, contoh /rewards/tote-denim.svg. Kosongkan untuk kartu bertipografi."
-            />
+            <fieldset className="grid gap-3">
+              <legend className="mb-1.5 text-sm font-bold">Gambar (opsional)</legend>
+              {draft.imageUrl && (
+                <div className="flex flex-wrap items-center gap-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={draft.imageUrl}
+                    alt="Pratinjau gambar hadiah"
+                    width={160}
+                    height={100}
+                    className="aspect-[8/5] w-40 rounded-[10px] bg-paper-deep object-cover"
+                  />
+                  <Button size="sm" variant="ghost" onClick={() => setDraft({ ...draft, imageUrl: "" })}>
+                    Lepas gambar
+                  </Button>
+                </div>
+              )}
+              <label className="grid gap-1.5 text-sm text-ink-soft">
+                Unggah foto dari perangkat. Ukurannya dikecilkan otomatis.
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={pickImage}
+                  disabled={processing}
+                  className="w-full text-sm text-ink file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-[10px] file:border-2 file:border-edge file:bg-card file:px-4 file:font-bold file:text-ink"
+                />
+              </label>
+              {processing && <p role="status" className="text-sm font-bold text-ink-soft">Memproses gambar...</p>}
+              {draft.imageUrl.startsWith("data:") ? (
+                errors.imageUrl && <p role="alert" className="text-sm font-bold text-danger">{errors.imageUrl}</p>
+              ) : (
+                <Field
+                  label="Atau tempel alamat gambar"
+                  type="text"
+                  inputMode="url"
+                  value={draft.imageUrl}
+                  onChange={(e) => setDraft({ ...draft, imageUrl: e.target.value })}
+                  error={errors.imageUrl}
+                  placeholder="https://... atau /rewards/tote-denim.svg"
+                />
+              )}
+            </fieldset>
             <Switch checked={draft.active} onChange={(active) => setDraft({ ...draft, active })} label="Tampil di katalog" />
-            <Button type="submit" loading={busy}>
+            <Button type="submit" loading={busy} disabled={processing}>
               {draft.id ? "Simpan perubahan" : "Tambah hadiah"}
             </Button>
           </form>

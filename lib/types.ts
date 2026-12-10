@@ -127,7 +127,7 @@ export type Redemption = {
   updatedAt: Timestamp | null;
 };
 
-export type LedgerType = "setor" | "tukar" | "refund" | "bonus";
+export type LedgerType = "setor" | "tukar" | "refund" | "bonus" | "koreksi";
 
 export type LedgerEntry = {
   type: LedgerType;
@@ -137,5 +137,8 @@ export type LedgerEntry = {
   depositCode?: string;
   redemptionId?: string;
   rewardName?: string;
+  /** Alasan koreksi manual; hanya untuk type "koreksi". */
+  note?: string;
+  adminId?: string;
   createdAt: Timestamp | null;
 };

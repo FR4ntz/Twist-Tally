@@ -2,7 +2,7 @@
 
 import { QRCodeSVG } from "qrcode.react";
 import { formatDateTime, groupCode } from "@/lib/format";
-import type { LedgerEntry, Redemption, RedemptionStatus, WithId } from "@/lib/types";
+import type { Deposit, LedgerEntry, Redemption, RedemptionStatus, WithId } from "@/lib/types";
 import { Icon } from "./icons";
 import { Chip, Points, Sheet } from "./ui";
 
@@ -18,6 +18,16 @@ export function StatusChip({ status }: { status: RedemptionStatus }) {
   return <Chip tone={tone}>{statusLabel[status]}</Chip>;
 }
 
+export function DepositStatusChip({ deposit, now }: { deposit: Deposit; now: number }) {
+  const claimed = deposit.status === "claimed";
+  const lapsed = deposit.status === "expired" || (deposit.status === "pending" && deposit.expiresAt.toMillis() <= now);
+  return (
+    <Chip tone={claimed ? "denim" : lapsed ? "danger" : "thread"}>
+      {claimed ? "Diklaim" : lapsed ? "Hangus" : "Menunggu klaim"}
+    </Chip>
+  );
+}
+
 export function LedgerRow({ entry }: { entry: WithId<LedgerEntry> }) {
   const income = entry.points >= 0;
   const title =
@@ -27,14 +37,19 @@ export function LedgerRow({ entry }: { entry: WithId<LedgerEntry> }) {
         ? `Tukar ${entry.rewardName ?? "hadiah"}`
         : entry.type === "bonus"
           ? "Bonus dari admin"
-          : `Poin kembali: ${entry.rewardName ?? "hadiah"}`;
-  const detail =
-    entry.type === "setor" && entry.binName ? `${entry.binName}, ${formatDateTime(entry.createdAt)}` : formatDateTime(entry.createdAt);
+          : entry.type === "koreksi"
+            ? "Koreksi dari admin"
+            : `Poin kembali: ${entry.rewardName ?? "hadiah"}`;
+  const context = entry.type === "setor" ? entry.binName : entry.type === "koreksi" ? entry.note : undefined;
+  const detail = context ? `${context}, ${formatDateTime(entry.createdAt)}` : formatDateTime(entry.createdAt);
 
   return (
     <li className="flex items-center gap-3 py-3">
       <span className="grid size-11 shrink-0 place-items-center rounded-[10px] bg-paper-deep text-ink">
-        <Icon name={entry.type === "setor" ? "bottle" : entry.type === "bonus" ? "plus" : "tag"} size={22} />
+        <Icon
+          name={entry.type === "setor" ? "bottle" : entry.type === "bonus" ? "plus" : entry.type === "koreksi" ? "sliders" : "tag"}
+          size={22}
+        />
       </span>
       <div className="min-w-0 flex-1">
         <p className="break-words font-bold leading-snug">{title}</p>

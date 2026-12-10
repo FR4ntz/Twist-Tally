@@ -73,6 +73,8 @@ export function AdminRedemptions() {
         />
         <Field
           label="Cari kode voucher, nama pengguna, atau hadiah"
+          type="search"
+          placeholder="Ketik kode, nama, atau hadiah"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           autoComplete="off"

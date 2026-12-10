@@ -39,6 +39,9 @@ export function Landing() {
   const totalCommunityBottles = (bins.data ?? []).reduce((sum, b) => sum + b.totalBottles, 0);
   const totalPointsIssued = (bins.data ?? []).reduce((sum, b) => sum + (b.pointsIssued ?? 0), 0);
   const activeBinsCount = bins.data?.length ?? 0;
+  // Angka menit baru ditulis setelah pengaturan admin terbaca, supaya nilai bawaan tidak sempat tampil.
+  const expiryMinutes = settingsDoc.loading || settingsDoc.error ? null : settings.depositExpiryMinutes;
+  const claimWindow = expiryMinutes === null ? "sebelum waktunya habis" : `dalam ${expiryMinutes} menit`;
 
   const steps = [
     {
@@ -51,7 +54,7 @@ export function Landing() {
     },
     {
       title: `Klaim poin & putuskan hubungan`,
-      body: `Klaim total poinmu sebelum batas ${settings.depositExpiryMinutes} menit, lalu hubungan otomatis dilepas agar pengguna lain dapat giliran.`,
+      body: `Klaim total poinmu ${claimWindow} sejak dikirim. Setelah diklaim, hubungan otomatis dilepas agar pengguna lain dapat giliran.`,
     },
     {
       title: "Tukar jadi produk daur ulang",
@@ -245,7 +248,7 @@ export function Landing() {
         </div>
       </section>
 
-      <Calculator tiers={tiers} expiryMinutes={settings.depositExpiryMinutes} />
+      <Calculator tiers={tiers} claimWindow={claimWindow} />
 
       {catalog.length > 0 && (
         <section id="hadiah" className="mx-auto max-w-5xl scroll-mt-16 px-4 py-10 sm:px-6 sm:py-14">
@@ -307,7 +310,7 @@ export function Landing() {
   );
 }
 
-function Calculator({ tiers, expiryMinutes }: { tiers: ReturnType<typeof sortTiers>; expiryMinutes: number }) {
+function Calculator({ tiers, claimWindow }: { tiers: ReturnType<typeof sortTiers>; claimWindow: string }) {
   const [dropped, setDropped] = useState<number[]>([]);
   const [dropId, setDropId] = useState(0);
   const full = dropped.length >= DEMO_CAPACITY;
@@ -397,7 +400,7 @@ function Calculator({ tiers, expiryMinutes }: { tiers: ReturnType<typeof sortTie
             </Button>
           </div>
           <p className="mt-3 text-sm text-ink-soft">
-            Di stasiun asli, poin ini muncul di aplikasimu dan hangus bila tidak diklaim dalam {expiryMinutes} menit.
+            Di stasiun asli, poin ini muncul di aplikasimu dan hangus bila tidak diklaim {claimWindow}.
           </p>
         </div>
       </div>

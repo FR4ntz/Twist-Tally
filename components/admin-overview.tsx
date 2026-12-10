@@ -6,18 +6,22 @@ import { liveSession } from "@/lib/actions";
 import { fillPercent, formatDateTime, formatNumber } from "@/lib/format";
 import { useCollection, useNow } from "@/lib/hooks";
 import type { Bin, Deposit, Redemption, UserDoc } from "@/lib/types";
+import { AdminTrend } from "./admin-trend";
 import { BottleTrio } from "./bottle-art";
 import { Icon, type IconName } from "./icons";
 import { Mascot } from "./mascot";
+import { DepositStatusChip } from "./rows";
 import { Chip, EmptyState, ErrorState, FillGauge, LinkButton, LoadingBlock, PageTitle, Points, cn } from "./ui";
 
 const SMOOTH_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const USER_LIMIT = 500;
+const DEPOSIT_LIMIT = 500;
 
 export function AdminOverview() {
   const bins = useCollection<Bin>({ path: "bins" });
-  const users = useCollection<UserDoc>({ path: "users", orderBy: ["lifetimePoints", "desc"], limit: 500 });
+  const users = useCollection<UserDoc>({ path: "users", orderBy: ["lifetimePoints", "desc"], limit: USER_LIMIT });
   const redemptions = useCollection<Redemption>({ path: "redemptions", orderBy: ["createdAt", "desc"], limit: 200 });
-  const deposits = useCollection<Deposit>({ path: "deposits", orderBy: ["createdAt", "desc"], limit: 500 });
+  const deposits = useCollection<Deposit>({ path: "deposits", orderBy: ["createdAt", "desc"], limit: DEPOSIT_LIMIT });
   const now = useNow(10_000);
 
   const loading = bins.loading || users.loading || redemptions.loading || deposits.loading;
@@ -40,6 +44,10 @@ export function AdminOverview() {
   const issued = binList.reduce((sum, b) => sum + (b.pointsIssued ?? 0), 0);
   const allDeposits = deposits.data ?? [];
   const claimed = allDeposits.filter((d) => d.status === "claimed").reduce((sum, d) => sum + d.points, 0);
+  // Poin sepanjang masa pengguna seharusnya sama dengan setoran yang diklaim. Hanya dibandingkan bila datanya utuh.
+  const lifetime = (users.data ?? []).reduce((sum, u) => sum + u.lifetimePoints, 0);
+  const complete = allDeposits.length < DEPOSIT_LIMIT && (users.data?.length ?? 0) < USER_LIMIT;
+  const unbacked = complete ? Math.max(0, lifetime - claimed) : 0;
   const lapsed = allDeposits
     .filter((d) => d.status === "expired" || (d.status === "pending" && d.expiresAt.toMillis() <= now))
     .reduce((sum, d) => sum + d.points, 0);
@@ -49,7 +57,7 @@ export function AdminOverview() {
     {
       label: "Poin diklaim",
       value: formatNumber(claimed),
-      hint: `Dari ${formatNumber(issued)} poin terbit`,
+      hint: `${formatNumber(issued)} poin terbit di unit terdaftar`,
       icon: "tag",
       tone: "denim",
     },
@@ -147,6 +155,16 @@ export function AdminOverview() {
           </motion.div>
         ))}
       </section>
+
+      {unbacked > 0 && (
+        <p className="rounded-patch border-2 border-thread bg-card px-4 py-3 text-sm">
+          Akun pengguna mencatat {formatNumber(lifetime)} poin sepanjang masa, tetapi setoran sensor yang tersimpan dan
+          diklaim hanya {formatNumber(claimed)}. Selisih {formatNumber(unbacked)} poin tidak punya dokumen setoran.{" "}
+          <Link href="/admin/pengguna" className="font-bold text-denim underline">
+            Periksa per akun
+          </Link>
+        </p>
+      )}
 
       {/* Status Tempat Sampah Live */}
       {binList.length > 0 && (
@@ -247,6 +265,13 @@ export function AdminOverview() {
         )}
       </section>
 
+      <AdminTrend
+        deposits={allDeposits}
+        redemptions={redemptions.data ?? []}
+        now={now}
+        note={complete ? undefined : `Hanya ${DEPOSIT_LIMIT} setoran terbaru yang dihitung.`}
+      />
+
       {/* Setoran Terbaru */}
       <section aria-labelledby="setoran" className="grid gap-3">
         <h2 id="setoran" className="text-3xl">
@@ -256,22 +281,17 @@ export function AdminOverview() {
           <ul className="patch divide-y divide-edge/25 px-4">
             {allDeposits.slice(0, 8).map((d) => (
               <li key={d.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
-                <span>
-                  <span className="block font-bold">
-                    {d.bottleCount} botol di {d.binName} ({d.binId}) untuk {d.userName ?? "Menunggu scan QR"}
+                <span className="min-w-0">
+                  <span className="block break-words font-bold">
+                    {d.userName ?? "Menunggu scan QR"} setor {d.bottleCount} botol
                   </span>
-                  <span className="block text-sm text-ink-soft">{formatDateTime(d.createdAt)}</span>
+                  <span className="block break-words text-sm text-ink-soft">
+                    {d.binName} · {d.binId} · {formatDateTime(d.createdAt)}
+                  </span>
                 </span>
                 <span className="flex items-center gap-3">
                   <Points value={d.points} />
-                  {(() => {
-                    const hangus = d.status === "expired" || (d.status === "pending" && d.expiresAt.toMillis() <= now);
-                    return (
-                      <Chip tone={d.status === "claimed" ? "denim" : hangus ? "danger" : "thread"}>
-                        {d.status === "claimed" ? "Diklaim" : hangus ? "Hangus" : "Menunggu klaim"}
-                      </Chip>
-                    );
-                  })()}
+                  <DepositStatusChip deposit={d} now={now} />
                 </span>
               </li>
             ))}

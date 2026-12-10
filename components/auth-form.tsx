@@ -43,6 +43,7 @@ export function AuthForm() {
   const {
     user,
     profile,
+    isAdmin,
     loading,
     profileError,
     retryProfile,
@@ -70,9 +71,13 @@ export function AuthForm() {
   const [errorCode, setErrorCode] = useState<string>("");
   const [fieldErrors, setFieldErrors] = useState<{ name?: string; email?: string; password?: string }>({});
 
+  // /dashboard adalah tujuan bawaan, jadi admin dibawa ke panelnya. Tautan tujuan lain tetap dihormati.
+  const destination = isAdmin && next === "/dashboard" ? "/admin" : next;
+
+  // Satu-satunya pengalihan setelah masuk: baru jalan setelah status admin diketahui.
   useEffect(() => {
-    if (!loading && user && profile) router.replace(next);
-  }, [loading, user, profile, router, next]);
+    if (!loading && user && profile) router.replace(destination);
+  }, [loading, user, profile, router, destination]);
 
   function switchMode(nextMode: Mode) {
     if (busy || googleBusy) return;
@@ -113,7 +118,9 @@ export function AuthForm() {
       }
       if (mode === "daftar") await register(cleanName, cleanEmail, password);
       else await signIn(cleanEmail, password);
-      router.replace(next);
+      // Cache Components menyimpan state form antar navigasi, jadi bersihkan sebelum dialihkan.
+      setPassword("");
+      setBusy(false);
     } catch (err) {
       setErrorCode(authErrorCode(err));
       setError(authErrorMessage(err));
@@ -128,7 +135,7 @@ export function AuthForm() {
     setGoogleBusy(true);
     try {
       await signInWithGoogle();
-      router.replace(next);
+      setGoogleBusy(false);
     } catch (err) {
       setErrorCode(authErrorCode(err));
       setError(authErrorMessage(err));
@@ -197,7 +204,7 @@ export function AuthForm() {
               Keluar dari akun
             </Button>
           </div>
-        ) : user && loading ? (
+        ) : user && (loading || profile) ? (
           <div className="patch p-7">
             <LoadingBlock label="Membuka akunmu..." />
           </div>

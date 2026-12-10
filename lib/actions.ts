@@ -249,6 +249,27 @@ export async function redeemReward(user: WithId<UserDoc>, reward: WithId<Reward>
   };
 }
 
+/**
+ * Koreksi saldo oleh admin, misalnya saat sensor gagal mencatat. lifetimePoints tidak ikut berubah
+ * supaya tetap bisa dicocokkan dengan dokumen setoran.
+ */
+export async function adjustPoints(uid: string, delta: number, note: string, adminId: string) {
+  if (!Number.isInteger(delta) || delta === 0) throw new ActionError("Isi jumlah koreksi dalam bilangan bulat, bukan 0.");
+  const cleanNote = note.trim().slice(0, 200);
+  if (!cleanNote) throw new ActionError("Tulis alasan koreksi.");
+
+  const userRef = doc(db, "users", uid);
+  const ledgerRef = doc(collection(db, "users", uid, "ledger"));
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(userRef);
+    if (!snap.exists()) throw new ActionError("Akun ini tidak ditemukan.");
+    const balance = (snap.data() as UserDoc).points + delta;
+    if (balance < 0) throw new ActionError("Saldo tidak boleh kurang dari 0.");
+    tx.update(userRef, { points: balance });
+    tx.set(ledgerRef, { type: "koreksi", points: delta, note: cleanNote, adminId, createdAt: serverTimestamp() });
+  });
+}
+
 export async function renameUser(uid: string, name: string) {
   await updateDoc(doc(db, "users", uid), { name: name.trim() });
 }

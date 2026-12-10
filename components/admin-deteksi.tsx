@@ -306,7 +306,8 @@ export function AdminDeteksi() {
 
       <div className="gingham h-3 w-full border-b border-ink/40" aria-hidden="true" />
 
-      <header className="sticky top-0 z-30 border-b border-edge/30 bg-paper/92 backdrop-blur-md">
+      {/* Di ponsel header ini menumpuk jadi tiga baris, jadi hanya menempel di layar yang lebih lebar. */}
+      <header className="z-30 border-b border-edge/30 bg-paper/92 backdrop-blur-md sm:sticky sm:top-0">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-center gap-3">
             <LinkButton href="/admin" variant="ghost" size="sm">

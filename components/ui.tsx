@@ -17,7 +17,7 @@ export function cn(...parts: (string | false | null | undefined)[]) {
   return parts.filter(Boolean).join(" ");
 }
 
-type Variant = "primary" | "thread" | "ghost" | "danger";
+type Variant = "primary" | "thread" | "ghost" | "danger" | "danger-ghost";
 type Size = "md" | "sm";
 
 const variants: Record<Variant, string> = {
@@ -29,6 +29,9 @@ const variants: Record<Variant, string> = {
     "border-2 border-edge bg-card/60 text-ink hover:-translate-y-0.5 hover:border-ink hover:bg-paper-deep active:translate-y-0",
   danger:
     "bg-danger text-paper shadow-[0_3px_0_var(--ink)] hover:-translate-y-0.5 hover:brightness-110 active:translate-y-[2px]",
+  // Pembuka aksi hapus di dalam daftar: merah, tapi tidak menyaingi tombol utama.
+  "danger-ghost":
+    "border-2 border-danger bg-card/60 text-danger hover:-translate-y-0.5 hover:bg-danger-soft active:translate-y-0",
 };
 
 const sizes: Record<Size, string> = {
@@ -100,7 +103,8 @@ export function Field({
 }: FieldProps & InputHTMLAttributes<HTMLInputElement>) {
   const id = useId();
   return (
-    <div className="grid gap-1.5">
+    // content-start: saat sebaris dengan field yang punya hint, label dan input tidak ikut meregang.
+    <div className="grid content-start gap-1.5">
       <label htmlFor={id} className="text-sm font-bold">
         {label}
       </label>

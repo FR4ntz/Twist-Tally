@@ -54,7 +54,7 @@ export function AdminBins() {
     if (!draft) return;
     const capacity = Number(draft.capacity);
     const next: typeof errors = {};
-    if (!draft.name.trim()) next.name = "Beri nama tempat sampah, contoh: Bin Kantin Fakultas.";
+    if (draft.name.trim().length < 3) next.name = "Beri nama minimal 3 karakter, contoh: Bin Kantin Fakultas.";
     if (!draft.location.trim()) next.location = "Isi lokasi agar pengguna tahu letaknya.";
     if (!Number.isInteger(capacity) || capacity < 1) next.capacity = "Isi kapasitas dalam jumlah botol, minimal 1.";
     setErrors(next);
@@ -172,21 +172,24 @@ export function AdminBins() {
                   {bin.lastReadingAt ? ` Bacaan sensor terakhir ${formatDateTime(bin.lastReadingAt)}.` : " Belum ada bacaan sensor."}
                 </p>
 
-                <div className="flex flex-wrap gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   <Button size="sm" variant="primary" onClick={() => setQrFor(bin)}>
                     QR dan ID
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setEmptying(bin)} disabled={bin.bottleCount === 0}>
-                    Kosongkan
                   </Button>
                   <LinkButton size="sm" variant="ghost" href={`/bin?id=${bin.id}`}>
                     Buka layar
                   </LinkButton>
+                  <Button size="sm" variant="ghost" onClick={() => setEmptying(bin)} disabled={bin.bottleCount === 0}>
+                    Kosongkan
+                  </Button>
                   <Button size="sm" variant="ghost" onClick={() => open(bin)}>
                     Ubah
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setRemoving(bin)}>
-                    Hapus
+                </div>
+                {/* Hapus dipisah ke baris sendiri agar tidak tertekan tak sengaja. */}
+                <div className="flex justify-end border-t border-edge/30 pt-3">
+                  <Button size="sm" variant="danger-ghost" onClick={() => setRemoving(bin)}>
+                    Hapus tempat sampah
                   </Button>
                 </div>
               </li>
@@ -212,7 +215,13 @@ export function AdminBins() {
       <Sheet open={draft !== null} onClose={() => setDraft(null)} title={draft?.id ? "Ubah tempat sampah" : "Tempat sampah baru"}>
         {draft && (
           <form onSubmit={submit} noValidate className="grid gap-4">
-            <Field label="Nama" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} error={errors.name} />
+            <Field
+              label="Nama"
+              value={draft.name}
+              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+              error={errors.name}
+              placeholder="Contoh: Bin Kantin Fakultas"
+            />
             <Field
               label="Lokasi"
               value={draft.location}
