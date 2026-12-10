@@ -2,54 +2,50 @@
 
 import Image, { type StaticImageData } from "next/image";
 import { motion } from "framer-motion";
-import farantPhoto from "@/public/images/team/farant.png";
+import farantPhoto from "@/public/images/team/farant.jpg";
+import jabbarPhoto from "@/public/images/team/jabbar.jpg";
 import juliusPhoto from "@/public/images/team/julius.jpg";
-import { Icon } from "./icons";
+import ragilPhoto from "@/public/images/team/ragil.jpg";
+import ranaPhoto from "@/public/images/team/rana.jpg";
+import vionaPhoto from "@/public/images/team/viona.jpg";
 import { Chip } from "./ui";
 
 type TeamMember = {
   name: string;
   prodi: string;
-  initials: string;
-  photo: StaticImageData | null;
+  photo: StaticImageData;
 };
 
 const TEAM_MEMBERS: TeamMember[] = [
   {
     name: "Julius",
     prodi: "Informatika",
-    initials: "J",
     photo: juliusPhoto,
   },
   {
     name: "Farant Marchelino",
     prodi: "Sistem Informasi",
-    initials: "FM",
     photo: farantPhoto,
   },
   {
     name: "Viona Bong",
     prodi: "Desain Produk",
-    initials: "VB",
-    photo: null,
+    photo: vionaPhoto,
   },
   {
     name: "Rana Jasmin Putri Darmawan",
     prodi: "Desain Komunikasi Visual",
-    initials: "RJ",
-    photo: null,
+    photo: ranaPhoto,
   },
   {
     name: "Ragil Habibi",
     prodi: "Teknik Sipil",
-    initials: "RH",
-    photo: null,
+    photo: ragilPhoto,
   },
   {
     name: "Muhammad Jabbar Akbar Putra Rahman",
     prodi: "Arsitektur",
-    initials: "MJ",
-    photo: null,
+    photo: jabbarPhoto,
   },
 ];
 
@@ -95,30 +91,13 @@ export function TeamCredits() {
                       className="pointer-events-none absolute -top-2 left-1/2 h-3.5 w-14 -translate-x-1/2 rounded-[4px] border border-ink/25 bg-thread/85"
                     />
                     <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[9px] border border-edge/40 bg-card">
-                      {member.photo ? (
-                        <Image
-                          src={member.photo}
-                          alt={`Foto ${member.name}, anggota tim Twist & Tally dari prodi ${member.prodi}`}
-                          width={400}
-                          height={500}
-                          className="h-full w-full object-cover object-top"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full flex-col items-center justify-between border border-dashed border-stitch/70 bg-paper-deep/65 p-4 text-center">
-                          <span className="self-end font-mono text-xs font-bold text-ink-soft">{number}</span>
-                          <div className="grid justify-items-center gap-2">
-                            <span className="grid size-20 place-items-center rounded-full border-2 border-dashed border-edge/60 bg-card text-ink">
-                              <Icon name="user" size={38} />
-                            </span>
-                            <span className="font-display text-2xl font-black tracking-wide text-ink">
-                              {member.initials}
-                            </span>
-                          </div>
-                          <span className="rounded-[6px] border border-edge/40 bg-card px-2.5 py-1 text-xs font-bold text-ink-soft">
-                            Placeholder foto
-                          </span>
-                        </div>
-                      )}
+                      <Image
+                        src={member.photo}
+                        alt={`Foto ${member.name}, anggota tim Twist & Tally dari prodi ${member.prodi}`}
+                        width={400}
+                        height={500}
+                        className="h-full w-full object-cover object-top"
+                      />
                     </div>
                   </div>
 
