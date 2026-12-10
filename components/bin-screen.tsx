@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { QRCodeSVG } from "qrcode.react";
 import { liveSession } from "@/lib/actions";
 import { extractSampahId, fillPercent } from "@/lib/format";
-import { useCollection, useDoc, useNow, useOrigin } from "@/lib/hooks";
+import { useCollection, useDoc, useNow, useOrigin, useVisitorInfo } from "@/lib/hooks";
 import { withDefaults } from "@/lib/points";
 import type { Bin, PointsSettings } from "@/lib/types";
 import { BinArt } from "./bin-art";
@@ -63,6 +63,7 @@ function Picker({ invalid }: { invalid: boolean }) {
 function Screen({ id }: { id: string }) {
   const bin = useDoc<Bin>(`bins/${id}`);
   const settingsDoc = useDoc<PointsSettings>("settings/points");
+  const { bottleRules } = useVisitorInfo();
   const origin = useOrigin();
   const now = useNow(500);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -140,7 +141,7 @@ function Screen({ id }: { id: string }) {
             <QRCodeSVG value={`${origin}/hubung?sampah=${data.sampahId}`} size={200} level="M" title={`QR tempat sampah ${data.sampahId}`} />
           </div>
           <p className="max-w-[14rem] text-sm text-ink-soft">
-            Buka menu Scan di aplikasi Twist &amp; Tally untuk memindai QR ini.
+            Buka web Twist &amp; Tally di HP, masuk, lalu tekan Scan QR.
           </p>
         </section>
 
@@ -159,6 +160,7 @@ function Screen({ id }: { id: string }) {
                   <p className="mt-2 text-lg text-on-fill/90">
                     Taruh botol di atas alas. Sensor sedang membaca tinggi botolmu.
                   </p>
+                  {bottleRules && <p className="mt-1 text-on-fill/85">{bottleRules}</p>}
                 </div>
                 <div className="flex items-center gap-3">
                   <Mascot pose="twist" size={96} mobileSize={76} halo />
@@ -181,7 +183,7 @@ function Screen({ id }: { id: string }) {
                     {pending.bottleCount} botol terhitung,
                     <Points value={pending.points} className="text-thread" size={22} />
                   </p>
-                  <p className="mt-1 text-on-fill/85">Buka aplikasi dan klaim sebelum hitung mundur habis.</p>
+                  <p className="mt-1 text-on-fill/85">Klaim di HP-mu sebelum hitung mundur habis.</p>
                 </div>
                 <div className="flex items-center gap-3">
                   <MascotDance size={112} mobileSize={86} />

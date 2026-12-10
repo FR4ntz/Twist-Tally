@@ -18,7 +18,7 @@ const body = Atkinson_Hyperlegible({
 
 export const metadata: Metadata = {
   title: "Twist & Tally",
-  description: "Buang botol plastik ke tempat sampah pintar, scan QR, kumpulkan poin, tukar dengan produk upcycle.",
+  description: "Buang botol plastik ke tempat sampah pintar, scan QR, kumpulkan poin, tukar dengan produk daur ulang.",
 };
 
 export const viewport: Viewport = {

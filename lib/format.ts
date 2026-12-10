@@ -80,6 +80,21 @@ export function formatDateTime(value: Timestamp | null | undefined): string {
   return date ? dateTime.format(date) : "Baru saja";
 }
 
+const pickupTime = new Intl.DateTimeFormat("id-ID", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** Hari dan jam hadiah diserahkan, yaitu `updatedAt` pada voucher berstatus selesai. */
+export function formatPickupTime(value: Timestamp | null | undefined): string {
+  const date = toDate(value);
+  return date ? pickupTime.format(date) : "baru saja";
+}
+
 const number = new Intl.NumberFormat("id-ID");
 
 export function formatNumber(value: number): string {
@@ -97,6 +112,11 @@ export function inDateRange(value: Timestamp | null | undefined, from: string, t
   const date = toDate(value) ?? new Date();
   const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
   return (!from || day >= from) && (!to || day <= to);
+}
+
+/** Kategori hadiah yang sudah tersimpan memakai kata "upcycle", yang asing bagi pengunjung. */
+export function categoryLabel(category: string): string {
+  return (category ?? "").replace(/upcycle/gi, "Daur Ulang");
 }
 
 export function fillPercent(bottleCount: number, capacity: number): number {

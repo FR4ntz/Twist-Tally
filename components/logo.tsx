@@ -7,7 +7,7 @@ export function Logo({ href = "/", inverted = false, compact = false }: { href?:
   return (
     <Link
       href={href}
-      className={`inline-flex min-h-11 items-center gap-2.5 font-display text-[1.7rem] font-black leading-none ${
+      className={`inline-flex min-h-11 items-center gap-2.5 font-display text-[1.7rem] font-black leading-none max-[24rem]:text-[1.4rem] ${
         inverted ? "text-on-fill" : "text-ink"
       }`}
     >

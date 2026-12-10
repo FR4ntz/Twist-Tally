@@ -256,7 +256,7 @@ export function AdminBins() {
               </div>
               <p className="font-mono text-4xl font-bold tracking-[0.14em]">{qrFor.id}</p>
               <p className="max-w-xs text-sm text-ink-soft">
-                Scan dengan menu Scan di aplikasi Twist &amp; Tally, atau ketik ID di atas.
+                Buka web Twist &amp; Tally di HP, masuk, lalu tekan Scan QR. Atau ketik ID di atas.
               </p>
             </div>
             <Button variant="primary" onClick={() => window.print()}>

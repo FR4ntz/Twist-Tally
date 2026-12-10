@@ -1,12 +1,12 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { saveSettings } from "@/lib/actions";
-import { useDoc } from "@/lib/hooks";
+import { saveSettings, saveVisitorInfo } from "@/lib/actions";
+import { DEFAULT_VISITOR_INFO, useDoc } from "@/lib/hooks";
 import { sortTiers, withDefaults } from "@/lib/points";
-import type { PointsSettings } from "@/lib/types";
+import type { PointsSettings, VisitorInfo } from "@/lib/types";
 import { toast } from "./providers";
-import { Button, ErrorState, Field, LoadingBlock, PageTitle } from "./ui";
+import { Button, ErrorState, Field, LoadingBlock, PageTitle, TextArea } from "./ui";
 
 type Row = { label: string; upToCm: string; points: string };
 
@@ -22,7 +22,68 @@ export function AdminSettings() {
   const doc = useDoc<PointsSettings>("settings/points");
   if (doc.loading) return <LoadingBlock label="Memuat aturan poin..." />;
   if (doc.error) return <ErrorState title="Aturan poin belum bisa dimuat">Periksa koneksi internet, lalu muat ulang halaman.</ErrorState>;
-  return <Editor initial={withDefaults(doc.data)} />;
+  return (
+    <div className="grid gap-10">
+      <Editor initial={withDefaults(doc.data)} />
+      <VisitorInfoSection />
+    </div>
+  );
+}
+
+function VisitorInfoSection() {
+  const info = useDoc<VisitorInfo>("settings/info");
+  if (info.loading) return <LoadingBlock label="Memuat info pengunjung..." />;
+  if (info.error) return <ErrorState title="Info pengunjung belum bisa dimuat">Muat ulang halaman sebentar lagi.</ErrorState>;
+  return <VisitorInfoEditor initial={info.data ?? DEFAULT_VISITOR_INFO} />;
+}
+
+function VisitorInfoEditor({ initial }: { initial: VisitorInfo }) {
+  const [pickupPlace, setPickupPlace] = useState(initial.pickupPlace ?? "");
+  const [bottleRules, setBottleRules] = useState(initial.bottleRules ?? "");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      await saveVisitorInfo({ pickupPlace: pickupPlace.trim(), bottleRules: bottleRules.trim() });
+      toast.ok("Info pengunjung disimpan.");
+    } catch {
+      toast.error("Info belum tersimpan. Coba lagi sebentar lagi.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="info-pengunjung" className="max-w-2xl">
+      <h2 id="info-pengunjung" className="text-3xl">
+        Info untuk pengunjung
+      </h2>
+      <p className="mt-1.5 text-ink-soft">Tampil di halaman awal, katalog hadiah, voucher, dan layar stasiun. Kosongkan bila tidak ingin ditampilkan.</p>
+      <form onSubmit={submit} noValidate className="mt-4 grid gap-4">
+        <TextArea
+          label="Tempat ambil hadiah"
+          maxLength={300}
+          value={pickupPlace}
+          onChange={(e) => setPickupPlace(e.target.value)}
+          placeholder="Contoh: nama gedung dan ruangan"
+        />
+        <TextArea
+          label="Aturan botol"
+          maxLength={300}
+          value={bottleRules}
+          onChange={(e) => setBottleRules(e.target.value)}
+          placeholder="Contoh: kosongkan botol, jangan lepas tutupnya, taruh berdiri tegak"
+        />
+        <div>
+          <Button type="submit" loading={busy}>
+            Simpan info pengunjung
+          </Button>
+        </div>
+      </form>
+    </section>
+  );
 }
 
 function Editor({ initial }: { initial: PointsSettings }) {

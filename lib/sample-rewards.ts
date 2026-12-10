@@ -28,8 +28,8 @@ export const SAMPLE_REWARDS: SampleReward[] = [
   },
   {
     name: "Gantungan Kunci Botol Press",
-    description: "Gantungan kunci dari serpihan botol PET yang dicacah lalu dipres panas. Warna dan pola tiap buah berbeda.",
-    category: "Produk upcycle",
+    description: "Gantungan kunci dari badan dan tutup botol yang dicacah lalu dipres panas. Warna dan pola tiap buah berbeda.",
+    category: "Produk Daur Ulang",
     pointsCost: 40,
     stock: 25,
     active: true,
@@ -38,7 +38,7 @@ export const SAMPLE_REWARDS: SampleReward[] = [
   {
     name: "Tatakan Gelas Plastik Press",
     description: "Tatakan gelas dari lembaran plastik daur ulang hasil heat pressing. Tahan air dan mudah dilap.",
-    category: "Produk upcycle",
+    category: "Produk Daur Ulang",
     pointsCost: 80,
     stock: 15,
     active: true,
@@ -56,7 +56,7 @@ export const SAMPLE_REWARDS: SampleReward[] = [
   {
     name: "Tempat Pensil Plastik Press",
     description: "Tempat pensil kaku dari plastik press. Ukurannya muat 10 sampai 12 pensil.",
-    category: "Produk upcycle",
+    category: "Produk Daur Ulang",
     pointsCost: 120,
     stock: 8,
     active: true,
@@ -83,7 +83,7 @@ export const SAMPLE_REWARDS: SampleReward[] = [
   {
     name: "Papan Nama Meja Plastik Press",
     description: "Papan nama meja dari plastik press, bisa dipesan dengan nama sendiri. Stok sedang kosong.",
-    category: "Produk upcycle",
+    category: "Produk Daur Ulang",
     pointsCost: 150,
     stock: 0,
     active: true,

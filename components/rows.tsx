@@ -1,7 +1,8 @@
 "use client";
 
 import { QRCodeSVG } from "qrcode.react";
-import { formatDateTime, groupCode, stationName } from "@/lib/format";
+import { formatDateTime, formatPickupTime, groupCode, stationName } from "@/lib/format";
+import { useVisitorInfo } from "@/lib/hooks";
 import type { Deposit, LedgerEntry, Redemption, RedemptionStatus, WithId } from "@/lib/types";
 import { Icon } from "./icons";
 import { Chip, Points, Sheet } from "./ui";
@@ -73,6 +74,8 @@ export function VoucherSheet({
   redemption: WithId<Redemption> | null;
   onClose: () => void;
 }) {
+  const { pickupPlace } = useVisitorInfo();
+  const waiting = redemption?.status === "baru" || redemption?.status === "siap";
   return (
     <Sheet open={redemption !== null} onClose={onClose} title="Voucher penukaran">
       {redemption && (
@@ -93,9 +96,14 @@ export function VoucherSheet({
             {redemption.status === "dibatalkan"
               ? "Penukaran ini dibatalkan dan poinnya sudah kembali ke saldo."
               : redemption.status === "selesai"
-                ? "Hadiah ini sudah kamu ambil."
+                ? `Hadiah ini sudah kamu ambil pada ${formatPickupTime(redemption.updatedAt)}.`
                 : "Tunjukkan kode ini ke admin untuk mengambil hadiahmu."}
           </p>
+          {waiting && pickupPlace && (
+            <p className="whitespace-pre-line text-sm">
+              <strong>Tempat ambil:</strong> {pickupPlace}
+            </p>
+          )}
         </div>
       )}
     </Sheet>

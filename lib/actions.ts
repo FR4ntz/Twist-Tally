@@ -24,6 +24,7 @@ import type {
   RedemptionStatus,
   Reward,
   UserDoc,
+  VisitorInfo,
   WithId,
 } from "./types";
 
@@ -283,6 +284,10 @@ export async function claimFirstAdmin(uid: string) {
 
 export async function saveSettings(settings: PointsSettings) {
   await setDoc(doc(db, "settings", "points"), settings);
+}
+
+export async function saveVisitorInfo(info: VisitorInfo) {
+  await setDoc(doc(db, "settings", "info"), info);
 }
 
 export type BinInput = Pick<Bin, "name" | "location" | "capacityBottles">;

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { ActionError, setRedemptionStatus } from "@/lib/actions";
-import { formatDateTime, groupCode } from "@/lib/format";
+import { formatDateTime, formatPickupTime, groupCode } from "@/lib/format";
 import { useCollection } from "@/lib/hooks";
 import type { Redemption, RedemptionStatus, WithId } from "@/lib/types";
 import { toast } from "./providers";
@@ -106,6 +106,7 @@ export function AdminRedemptions() {
                     {r.userName} · {formatDateTime(r.createdAt)} ·{" "}
                     <span className="font-mono font-bold tracking-wider text-ink">{groupCode(r.code)}</span>
                   </p>
+                  {r.status === "selesai" && <p className="text-sm font-bold">Diambil {formatPickupTime(r.updatedAt)}</p>}
                   <Points value={r.cost} size={16} className="mt-1 text-sm" />
                 </div>
                 {(r.status === "baru" || r.status === "siap") && (

@@ -5,7 +5,8 @@ import { motion } from "framer-motion";
 import { ActionError, redeemReward } from "@/lib/actions";
 import { useAuth } from "@/lib/auth-context";
 import { useCelebration } from "@/lib/celebrate";
-import { useCollection } from "@/lib/hooks";
+import { categoryLabel } from "@/lib/format";
+import { useCollection, useVisitorInfo } from "@/lib/hooks";
 import type { Redemption, Reward, WithId } from "@/lib/types";
 import { KainMark } from "./icons";
 import { Mascot } from "./mascot";
@@ -20,13 +21,14 @@ export function RewardsView({ embedded = false }: { embedded?: boolean }) {
   const [selected, setSelected] = useState<WithId<Reward> | null>(null);
   const [voucher, setVoucher] = useState<WithId<Redemption> | null>(null);
   const [busy, setBusy] = useState(false);
+  const { pickupPlace } = useVisitorInfo();
 
   const balance = profile?.points ?? 0;
   const active = useMemo(() => (rewards.data ?? []).filter((r) => r.active), [rewards.data]);
-  const categories = useMemo(() => ["Semua", ...Array.from(new Set(active.map((r) => r.category).filter(Boolean)))], [active]);
+  const categories = useMemo(() => ["Semua", ...Array.from(new Set(active.map((r) => categoryLabel(r.category)).filter(Boolean)))], [active]);
 
   const shown = useMemo(() => {
-    const list = category === "Semua" ? active : active.filter((r) => r.category === category);
+    const list = category === "Semua" ? active : active.filter((r) => categoryLabel(r.category) === category);
     const rank = (r: Reward) => (r.stock <= 0 ? 2 : r.pointsCost <= balance ? 0 : 1);
     return [...list].sort((a, b) => rank(a) - rank(b) || a.pointsCost - b.pointsCost);
   }, [active, category, balance]);
@@ -51,7 +53,7 @@ export function RewardsView({ embedded = false }: { embedded?: boolean }) {
   return (
     <div>
       <PageTitle as={embedded ? "h2" : "h1"} title="Tukar poin">
-        Pilih hadiah, tukar, lalu tunjukkan kode vouchernya ke admin.
+        Pilih hadiah, tukar, lalu tunjukkan kode vouchernya ke admin.{pickupPlace && ` Ambil di: ${pickupPlace}`}
       </PageTitle>
 
       <div className="patch mb-5 flex items-center justify-between gap-3 px-4 py-3">
@@ -126,7 +128,7 @@ export function RewardsView({ embedded = false }: { embedded?: boolean }) {
                     <span className="flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 text-xs font-bold text-ink-soft">
                         <KainMark size={14} className="text-fill [--kain-line:var(--card)]" />
-                        {reward.category}
+                        {categoryLabel(reward.category)}
                       </span>
                       {reward.isSample && <Chip>Contoh</Chip>}
                     </span>
@@ -178,7 +180,7 @@ export function RewardsView({ embedded = false }: { embedded?: boolean }) {
               />
             )}
             <div className="flex flex-wrap items-center gap-2">
-              <Chip>{live.category}</Chip>
+              <Chip>{categoryLabel(live.category)}</Chip>
               {live.isSample && <Chip>Contoh</Chip>}
               <Chip tone={live.stock > 0 ? "plain" : "danger"}>{live.stock > 0 ? `Stok ${live.stock}` : "Stok habis"}</Chip>
             </div>

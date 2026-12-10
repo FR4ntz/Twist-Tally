@@ -14,7 +14,7 @@ import {
   type WhereFilterOp,
 } from "firebase/firestore";
 import { db } from "./firebase";
-import type { WithId } from "./types";
+import type { VisitorInfo, WithId } from "./types";
 
 export type QuerySpec = {
   path: string;
@@ -81,6 +81,23 @@ export function useCollection<T extends DocumentData>(spec: QuerySpec | null): R
     data: ready ? snap.data : undefined,
     loading: key !== null && !ready,
     error: ready ? snap.error : null,
+  };
+}
+
+/** Dipakai selama admin belum pernah menyimpan info pengunjung. */
+export const DEFAULT_VISITOR_INFO: VisitorInfo = {
+  pickupPlace: "Kantin Gedung B 201",
+  bottleRules: "Kosongkan botol kalau bisa, jangan lepas tutupnya, dan taruh berdiri tegak.",
+};
+
+/** Isian yang sengaja dikosongkan admin tetap dikembalikan sebagai teks kosong. */
+export function useVisitorInfo() {
+  const info = useDoc<VisitorInfo>("settings/info");
+  const source: VisitorInfo = info.loading ? {} : (info.data ?? DEFAULT_VISITOR_INFO);
+  return {
+    loading: info.loading,
+    pickupPlace: source.pickupPlace?.trim() ?? "",
+    bottleRules: source.bottleRules?.trim() ?? "",
   };
 }
 

@@ -5,27 +5,29 @@ import Link from "next/link";
 import { useState } from "react";
 import { AnimatePresence, motion, useScroll, useSpring } from "framer-motion";
 import { useAuth } from "@/lib/auth-context";
-import { formatNumber } from "@/lib/format";
-import { useCollection, useDoc } from "@/lib/hooks";
+import { categoryLabel, formatNumber } from "@/lib/format";
+import { useCollection, useDoc, useVisitorInfo } from "@/lib/hooks";
 import { sortTiers, withDefaults } from "@/lib/points";
 import type { Bin, PointsSettings, Reward } from "@/lib/types";
 import heroStationImg from "@/public/images/hero-recycle-station.jpg";
+import { AboutSection } from "./about-section";
 import { BinArt } from "./bin-art";
 import { BottleTrio } from "./bottle-art";
 import { FabricBackdrop } from "./fabric-backdrop";
 import { Icon, KainMark } from "./icons";
 import { Logo } from "./logo";
-import { Mascot, MascotDance } from "./mascot";
+import { Mascot } from "./mascot";
 import { Button, Chip, LinkButton, Points } from "./ui";
 
 const DEMO_CAPACITY = 12;
 const SMOOTH_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 export function Landing() {
-  const { user, profile, loading } = useAuth();
+  const { user, profile, loading, isAdmin } = useAuth();
   const member = !loading && user !== null && profile !== null;
 
   const settingsDoc = useDoc<PointsSettings>("settings/points");
+  const { bottleRules } = useVisitorInfo();
   const rewards = useCollection<Reward>({ path: "rewards", orderBy: ["pointsCost", "asc"], limit: 12 });
   const bins = useCollection<Bin>({ path: "bins" });
 
@@ -45,19 +47,19 @@ export function Landing() {
   const steps = [
     {
       title: "Scan QR di stasiun botol",
-      body: "Satu kali scan lewat menu Scan QR menghubungkan akunmu secara eksklusif ke stasiun sensor Twist & Tally.",
+      body: "Buka web ini di HP, masuk ke akunmu, tekan Scan QR, lalu arahkan kamera ke QR di layar stasiun.",
     },
     {
-      title: "Deteksi ukuran 1 atau banyak botol",
-      body: "Taruh botol di atas alas sensor ultrasonik. Sistem membaca tinggi tiap botol dan mengumpulkan poinnya secara langsung.",
+      title: "Taruh satu atau banyak botol",
+      body: `Sensor pengukur tinggi botol otomatis membaca tiap botol dan langsung menghitung poinnya. ${bottleRules}`.trim(),
     },
     {
-      title: `Klaim poin & putuskan hubungan`,
-      body: `Klaim total poinmu ${claimWindow} sejak dikirim. Setelah diklaim, hubungan otomatis dilepas agar pengguna lain dapat giliran.`,
+      title: "Klaim poinmu",
+      body: `Tekan Kirim Klaim di layar stasiun, lalu klaim di HP-mu ${claimWindow} sejak dikirim. Akunmu hanya tersambung sementara selama setor, lalu otomatis putus biar orang lain bisa gantian.`,
     },
     {
       title: "Tukar jadi produk daur ulang",
-      body: "Pilih hadiah di katalog, tukar poinmu, dan tunjukkan kode voucher ke admin untuk mengambil hasilnya.",
+      body: "Pilih hadiah di katalog, tukar poinmu, dan tunjukkan kode voucher ke admin. Tempat ambilnya ada di bagian Tentang.",
     },
   ];
 
@@ -89,10 +91,16 @@ export function Landing() {
               Tentang
             </a>
             <Link
-              href="/dashboard"
+              href={member ? "/dashboard" : "/masuk"}
               className="inline-flex min-h-11 items-center whitespace-nowrap rounded-[10px] border-2 border-ink bg-ink px-3.5 text-paper transition hover:-translate-y-0.5 hover:brightness-115"
             >
-              Dashboard
+              {member ? (
+                "Dashboard"
+              ) : (
+                <>
+                  Masuk<span className="max-[22.4rem]:sr-only">&nbsp;/ Daftar</span>
+                </>
+              )}
             </Link>
           </nav>
         </div>
@@ -103,9 +111,10 @@ export function Landing() {
         <FabricBackdrop variant="hero" />
 
         <div className="relative z-10 mx-auto grid max-w-5xl gap-6 px-4 py-8 sm:gap-8 sm:px-6 sm:py-12 lg:grid-cols-[1.15fr_1fr] lg:items-center lg:py-16">
+          {/* Hero tanpa animasi opacity: animasinya terputar lagi sepulang dari halaman lain dan tampak memudar. */}
           <motion.div
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={{ y: 18 }}
+            animate={{ y: 0 }}
             transition={{ duration: 0.45, ease: SMOOTH_EASE }}
             className="patch p-5 sm:p-8"
           >
@@ -114,8 +123,8 @@ export function Landing() {
               Botol bekasmu bisa ditukar jadi produk daur ulang.
             </h1>
             <p className="mt-3 max-w-xl text-base text-ink-soft sm:mt-4 sm:text-lg">
-              Scan QR di stasiun Twist &amp; Tally, taruh botol di atas alas ukur ultrasonik, kumpulkan poinnya, lalu
-              tukar dengan berbagai hadiah menarik.
+              Scan QR di stasiun Twist &amp; Tally, biarkan sensor mengukur tinggi botolmu, kumpulkan poinnya, lalu tukar
+              dengan hadiah. Cukup lewat browser HP, tanpa install aplikasi.
             </p>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">
               {member ? (
@@ -142,8 +151,8 @@ export function Landing() {
           </motion.div>
 
           <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 12 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
+            initial={{ scale: 0.96, y: 12 }}
+            animate={{ scale: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.12, ease: SMOOTH_EASE }}
             className="relative mx-auto w-full max-w-md"
           >
@@ -151,7 +160,7 @@ export function Landing() {
               <div className="overflow-hidden rounded-[12px] bg-paper">
                 <Image
                   src={heroStationImg}
-                  alt="Ilustrasi tempat sampah pintar Twist & Tally mengumpulkan botol plastik PET dan menghasilkan poin hadiah"
+                  alt="Ilustrasi tempat sampah pintar Twist & Tally mengumpulkan botol minuman plastik dan menghasilkan poin hadiah"
                   priority
                   className="h-auto w-full object-cover"
                 />
@@ -182,10 +191,11 @@ export function Landing() {
               <p className="text-sm text-ink-soft">Poin diterbitkan sensor</p>
               <p className="mt-1 font-display text-4xl font-black leading-none sm:text-5xl">{formatNumber(totalPointsIssued)}</p>
             </div>
-            <div className="patch p-4 sm:p-5">
-              <p className="text-sm text-ink-soft">Stasiun sensor aktif</p>
-              <p className="mt-1 font-display text-4xl font-black leading-none sm:text-5xl">{formatNumber(activeBinsCount)}</p>
-            </div>
+            <a href="#lokasi" className="patch block p-4 sm:p-5">
+              <span className="block text-sm text-ink-soft">Stasiun aktif</span>
+              <span className="mt-1 block font-display text-4xl font-black leading-none sm:text-5xl">{formatNumber(activeBinsCount)}</span>
+              <span className="mt-1 block text-sm font-bold underline underline-offset-4">Lihat lokasinya</span>
+            </a>
           </motion.div>
         )}
 
@@ -212,7 +222,7 @@ export function Landing() {
               <div className="patch relative z-10 p-5 sm:p-6">
                 <h2 className="text-3xl sm:text-5xl">Dari botol sampai poin</h2>
                 <p className="mt-2 max-w-md text-sm text-ink-soft sm:mt-2.5 sm:text-base">
-                  Alur ringkas dari tempat sampah ke ponselmu, lalu botol PET diproses menjadi produk daur ulang baru.
+                  Alur ringkas dari stasiun ke ponselmu, lalu badan dan tutup botolnya dipres panas jadi produk daur ulang.
                 </p>
               </div>
             </div>
@@ -250,7 +260,7 @@ export function Landing() {
         <section id="hadiah" className="mx-auto max-w-5xl scroll-mt-16 px-4 py-10 sm:px-6 sm:py-14">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <h2 className="text-3xl sm:text-4xl">Hadiah yang bisa kamu tukar</h2>
-            <Link href="/tukar" className="inline-flex min-h-11 items-center font-bold underline underline-offset-4">
+            <Link href={member ? "/tukar" : "/katalog"} className="inline-flex min-h-11 items-center font-bold underline underline-offset-4">
               Lihat seluruh katalog
             </Link>
           </div>
@@ -277,7 +287,7 @@ export function Landing() {
                     className="aspect-[8/5] w-full rounded-[10px] bg-paper-deep object-cover"
                   />
                 )}
-                <span className="text-xs font-bold text-ink-soft">{reward.category}</span>
+                <span className="text-xs font-bold text-ink-soft">{categoryLabel(reward.category)}</span>
                 <span className="font-display text-2xl font-black leading-tight">{reward.name}</span>
                 <Points value={reward.pointsCost} className="mt-auto pt-2" />
               </motion.li>
@@ -286,22 +296,23 @@ export function Landing() {
         </section>
       )}
 
-      <footer id="tentang" className="scroll-mt-16 border-t border-edge/30 px-4 py-10 text-sm text-ink-soft sm:px-6">
-        <div className="mx-auto flex max-w-5xl flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-            <Mascot pose="calm" size={104} float={false} />
-            <p className="max-w-xl">
-              Twist &amp; Tally adalah proyek mahasiswa lintas prodi. Botol PET yang terkumpul dicacah lalu dipres panas
-              menjadi bahan produk baru.
-            </p>
+      <AboutSection bins={bins.data ?? []} binsLoading={bins.loading} claimWindow={claimWindow} />
+
+      <footer className="border-t border-edge/30 px-4 py-8 text-sm text-ink-soft sm:px-6">
+        <div className="mx-auto flex max-w-5xl flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-4">
+            <Mascot pose="calm" size={96} float={false} />
+            <p>Twist &amp; Tally, proyek mahasiswa lintas prodi.</p>
           </div>
           <div className="flex shrink-0 flex-wrap gap-x-6 font-bold text-ink">
             <Link href="/credit" className="inline-flex min-h-11 items-center underline underline-offset-4">
               Credit Tim
             </Link>
-            <Link href="/admin" className="inline-flex min-h-11 items-center underline underline-offset-4">
-              Panel admin
-            </Link>
+            {isAdmin && (
+              <Link href="/admin" className="inline-flex min-h-11 items-center underline underline-offset-4">
+                Panel admin
+              </Link>
+            )}
           </div>
         </div>
       </footer>
@@ -312,13 +323,20 @@ export function Landing() {
 function Calculator({ tiers, claimWindow }: { tiers: ReturnType<typeof sortTiers>; claimWindow: string }) {
   const [dropped, setDropped] = useState<number[]>([]);
   const [dropId, setDropId] = useState(0);
+  const [claimed, setClaimed] = useState<number | null>(null);
   const full = dropped.length >= DEMO_CAPACITY;
   const total = dropped.reduce((sum, i) => sum + (tiers[i]?.points ?? 0), 0);
 
   function add(tierIndex: number) {
     if (full) return;
+    setClaimed(null);
     setDropped((list) => [...list, tierIndex]);
     setDropId((n) => n + 1);
+  }
+
+  function claim() {
+    setClaimed(total);
+    setDropped([]);
   }
 
   return (
@@ -367,14 +385,16 @@ function Calculator({ tiers, claimWindow }: { tiers: ReturnType<typeof sortTiers
 
           <div className="patch mt-5 flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5" aria-live="polite">
             <div className="flex items-center gap-3.5 sm:gap-4">
-              {total > 0 ? (
-                <MascotDance size={126} mobileSize={92} />
+              {total > 0 || claimed !== null ? (
+                <Mascot pose="cheer" size={114} mobileSize={86} float={false} />
               ) : (
-                <Mascot pose="ready" size={114} mobileSize={86} />
+                <Mascot pose="ready" size={114} mobileSize={86} float={false} />
               )}
               <div>
                 <p className="text-sm text-ink-soft">
-                  {dropped.length === 0
+                  {claimed !== null
+                    ? "Berhasil diklaim. Ini simulasi, jadi tidak masuk ke akun."
+                    : dropped.length === 0
                     ? "Belum ada botol di dalam."
                     : full
                       ? "Tempat sampah penuh. Kosongkan untuk mencoba lagi."
@@ -382,24 +402,29 @@ function Calculator({ tiers, claimWindow }: { tiers: ReturnType<typeof sortTiers
                 </p>
                 <AnimatePresence mode="popLayout">
                   <motion.p
-                    key={total}
+                    key={claimed ?? total}
                     initial={{ y: -10, opacity: 0 }}
                     animate={{ y: 0, opacity: 1 }}
                     className="flex items-center gap-2 font-display text-4xl font-black leading-none sm:text-5xl"
                   >
                     <KainMark size={26} className="text-thread [--kain-line:#2a1b00]" />
-                    {total}
+                    {claimed ?? total}
                     <span className="text-lg font-bold sm:text-xl">poin</span>
                   </motion.p>
                 </AnimatePresence>
               </div>
             </div>
-            <Button variant="ghost" size="sm" disabled={dropped.length === 0} onClick={() => setDropped([])} className="w-full sm:w-auto">
-              Kosongkan
-            </Button>
+            <div className="flex shrink-0 flex-col gap-2">
+              <Button variant="thread" size="sm" disabled={total === 0} onClick={claim}>
+                {total > 0 ? `Klaim ${total} poin` : "Klaim poin"}
+              </Button>
+              <Button variant="ghost" size="sm" disabled={dropped.length === 0} onClick={() => setDropped([])}>
+                Kosongkan
+              </Button>
+            </div>
           </div>
           <p className="mt-3 text-sm text-ink-soft">
-            Di stasiun asli, poin ini muncul di aplikasimu dan hangus bila tidak diklaim {claimWindow}.
+            Di stasiun asli, tombol klaim muncul di HP-mu setelah kamu menekan Kirim Klaim di layar stasiun. Poin hangus bila tidak diklaim {claimWindow}.
           </p>
         </div>
       </div>

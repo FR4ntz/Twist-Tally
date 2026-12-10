@@ -14,6 +14,17 @@ import { Button, ErrorState, Field, LoadingBlock, Tabs, cn } from "./ui";
 
 type Mode = "masuk" | "daftar";
 
+/** Penjelasan saat pengunjung dialihkan ke sini dari halaman yang butuh akun. */
+const reasons: [prefix: string, text: string][] = [
+  ["/dashboard", "Masuk dulu untuk membuka Dashboard."],
+  ["/tukar", "Masuk dulu untuk menukar poin."],
+  ["/hubung", "Masuk dulu supaya akunmu bisa tersambung ke stasiun."],
+  ["/scan", "Masuk dulu untuk membuka Scan QR."],
+  ["/riwayat", "Masuk dulu untuk melihat riwayatmu."],
+  ["/profil", "Masuk dulu untuk membuka profilmu."],
+  ["/admin", "Masuk dengan akun admin untuk membuka panel."],
+];
+
 function GoogleMark() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -55,6 +66,7 @@ export function AuthForm() {
     logOut,
   } = useAuth();
   const next = safeNext(params.get("next"));
+  const reason = params.get("next") ? (reasons.find(([prefix]) => next.startsWith(prefix))?.[1] ?? null) : null;
   const passwordId = useId();
   const passwordErrorId = useId();
 
@@ -175,7 +187,7 @@ export function AuthForm() {
             <div>
               <p className="font-display text-3xl font-black leading-none">Satu akun untuk semua setoranmu.</p>
               <p className="mt-2 text-sm text-ink-soft">
-                Poin dari setiap kode QR tersimpan di akun ini, dan bisa ditukar jadi produk daur ulang kapan saja.
+                Scan QR di stasiun untuk menyambungkan akunmu. Poin dari botol yang kamu setor tersimpan di sini dan bisa ditukar jadi produk daur ulang.
               </p>
             </div>
           </div>
@@ -210,6 +222,16 @@ export function AuthForm() {
           </div>
         ) : (
           <div className="patch p-5 sm:p-7">
+            {reason && (
+              <div className="mb-4 rounded-[10px] border-2 border-fill bg-denim-soft px-3.5 py-2.5 text-sm font-bold">
+                <p role="status">{reason}</p>
+                {next.startsWith("/tukar") && (
+                  <Link href="/katalog" className="inline-flex min-h-11 items-center underline underline-offset-4">
+                    Lihat katalog tanpa masuk
+                  </Link>
+                )}
+              </div>
+            )}
             <Tabs
               label="Masuk atau buat akun"
               value={mode}

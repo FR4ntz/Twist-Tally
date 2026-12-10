@@ -16,7 +16,7 @@ import {
 import { useArduinoSerial } from "@/lib/arduino-serial";
 import { useCelebration } from "@/lib/celebrate";
 import { fillPercent, formatNumber } from "@/lib/format";
-import { useCollection, useDoc, useNow, useOrigin } from "@/lib/hooks";
+import { useCollection, useDoc, useNow, useOrigin, useVisitorInfo } from "@/lib/hooks";
 import { readBottle, sortTiers, sumPoints, tierForHeight, withDefaults } from "@/lib/points";
 import type { Bin, BottleReading, Deposit, PointsSettings } from "@/lib/types";
 import { BinArt } from "./bin-art";
@@ -47,6 +47,7 @@ const MAX_DISPLAY_CM = 35;
 export function AdminDeteksi() {
   const bins = useCollection<Bin>({ path: "bins" });
   const settingsDoc = useDoc<PointsSettings>("settings/points");
+  const { bottleRules } = useVisitorInfo();
   const settings = withDefaults(settingsDoc.data);
   const tiers = sortTiers(settings.tiers);
   const now = useNow(1000);
@@ -835,7 +836,7 @@ export function AdminDeteksi() {
                   />
                 </div>
                 <p className="max-w-xs text-xs text-ink-soft">
-                  Buka menu <strong>Scan QR</strong> di aplikasi Twist &amp; Tally lalu arahkan ke QR ini. Orang lain tidak
+                  Buka web Twist &amp; Tally di HP, tekan <strong>Scan QR</strong>, lalu arahkan ke QR ini. Orang lain tidak
                   bisa masuk selama akunmu masih terhubung.
                 </p>
               </div>
@@ -1010,7 +1011,7 @@ export function AdminDeteksi() {
                     </p>
                     <p className="mt-1.5 text-sm text-ink-soft">
                       {session
-                        ? "Taruh botol di atas alas lalu tekan Deteksi & Tambah Botol. Kamu bisa menambahkan lebih dari 1 botol sebelum mengirim poin."
+                        ? `Taruh botol di atas alas lalu tekan Deteksi & Tambah Botol. Kamu bisa menambahkan lebih dari 1 botol sebelum mengirim poin. ${bottleRules}`
                         : "Setelah akun terhubung lewat QR di atas, setiap botol yang dideteksi akan masuk ke daftar setor pengguna."}
                     </p>
                   </div>

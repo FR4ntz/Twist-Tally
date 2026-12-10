@@ -28,6 +28,12 @@ export type PointsSettings = {
   sessionExpiryMinutes: number;
 };
 
+/** Dokumen settings/info: keterangan untuk pengunjung yang diisi admin. Boleh kosong. */
+export type VisitorInfo = {
+  pickupPlace?: string;
+  bottleRules?: string;
+};
+
 /** Permintaan deteksi ukuran dari halaman pengguna yang tersambung ke tempat sampah. */
 export type DetectRequest = {
   id: string;
