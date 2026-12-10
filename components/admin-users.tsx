@@ -67,13 +67,30 @@ export function AdminUsers() {
                     {u.email} · bergabung {formatDateTime(u.createdAt)}
                   </span>
                 </span>
-                <span className="flex flex-1 items-center justify-between gap-4 text-sm sm:flex-none">
-                  <span>{formatNumber(u.totalBottles)} botol</span>
-                  <Points value={u.points} />
+                <div className="flex flex-1 flex-wrap items-center justify-end gap-x-3 gap-y-2 text-sm sm:flex-none sm:gap-x-6">
+                  {/* Saldo dan poin sepanjang masa mudah tertukar, jadi keduanya selalu berlabel. */}
+                  <dl className="grid flex-1 grid-cols-[auto_auto_auto] justify-between gap-x-3 sm:grid-cols-[4rem_5rem_7.5rem]">
+                    <div>
+                      <dt className="text-xs text-ink-soft">Botol</dt>
+                      <dd className="font-bold tabular-nums">{formatNumber(u.totalBottles)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-ink-soft">Saldo</dt>
+                      <dd className="tabular-nums">
+                        <Points value={u.points} />
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs whitespace-nowrap text-ink-soft">Sepanjang masa</dt>
+                      <dd className="tabular-nums">
+                        <Points value={u.lifetimePoints} />
+                      </dd>
+                    </div>
+                  </dl>
                   <Button size="sm" variant="ghost" onClick={() => setOpenId(u.id)}>
                     Detail<span className="sr-only"> {u.name}</span>
                   </Button>
-                </span>
+                </div>
               </li>
             ))}
           </ul>
