@@ -222,7 +222,11 @@ service cloud.firestore {
       allow read: if isAdmin()
         || (signedIn() && resource.data.uid == request.auth.uid);
 
+      // Voucher hanya sah bila saldo dipotong dan stok dikurangi di transaksi yang sama.
+      // Besaran potongan dan stok diperiksa oleh redeemOk dan rule update rewards.
       allow create: if signedIn()
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.lastRedeemId == redemptionId
+        && getAfter(/databases/$(database)/documents/rewards/$(request.resource.data.rewardId)).data.lastRedeemId == redemptionId
         && request.resource.data.keys().hasOnly(
              ['uid', 'userName', 'rewardId', 'rewardName', 'cost', 'code', 'status', 'createdAt', 'updatedAt'])
         && request.resource.data.uid == request.auth.uid

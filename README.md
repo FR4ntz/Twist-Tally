@@ -59,6 +59,16 @@ Perintah itu membuat database `(default)`, mengunggah rules, dan mengaktifkan lo
 
 Admin pertama dipilih sekali: akun pertama yang menekan "Jadikan akun ini admin pertama" di `/admin`. Setelah itu tombolnya hilang.
 
+## Menguji rules
+
+```bash
+npm run test:rules
+```
+
+Menjalankan emulator Auth dan Firestore lalu menguji `firestore.rules` dengan fungsi tulis asli dari `lib/actions.ts` (voucher, klaim, koreksi poin). Butuh Firebase CLI dan Java 21 atau lebih baru. Data produksi tidak disentuh.
+
+Di Windows, `java` di `PATH` sebaiknya menunjuk langsung ke folder `bin` JDK, bukan ke `Common Files\Oracle\Java\javapath`. Lewat `javapath`, emulator Firestore tertinggal setelah tes dan tes berikutnya gagal dengan "port taken" di 8080.
+
 ## Catatan keamanan
 
-Prototype ini tidak memakai Cloud Functions. Sambungan akun, klaim poin, kedaluwarsa, dan penukaran dijaga oleh Firestore rules yang membandingkan dokumen sebelum dan sesudah transaksi. Penulisan setoran saat ini hanya boleh dilakukan admin. Untuk sensor asli, buat jalur server atau identitas perangkat yang terautentikasi, lalu pindahkan klaim dan penukaran ke Cloud Functions.
+Prototype ini tidak memakai Cloud Functions. Sambungan akun, klaim poin, kedaluwarsa, dan penukaran dijaga oleh Firestore rules yang membandingkan dokumen sebelum dan sesudah transaksi. Voucher hanya bisa dibuat bila saldo dipotong dan stok dikurangi di transaksi yang sama. Penulisan setoran saat ini hanya boleh dilakukan admin. Untuk sensor asli, buat jalur server atau identitas perangkat yang terautentikasi, lalu pindahkan klaim dan penukaran ke Cloud Functions.
