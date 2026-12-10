@@ -3,15 +3,18 @@
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  EmailAuthProvider,
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
   getRedirectResult,
   onAuthStateChanged,
+  reauthenticateWithCredential,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
   signOut,
+  updatePassword,
   updateProfile,
   type User,
 } from "firebase/auth";
@@ -36,6 +39,8 @@ type AuthState = {
   signInWithGoogleRedirect: () => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
+  /** Hanya untuk akun email; Firebase meminta kata sandi lama sebelum menggantinya. */
+  changePassword: (current: string, next: string) => Promise<void>;
   logOut: () => Promise<void>;
 };
 
@@ -160,6 +165,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       resetPassword: async (email) => {
         await sendPasswordResetEmail(auth, email.trim());
+      },
+      changePassword: async (current, next) => {
+        const account = auth.currentUser;
+        if (!account?.email) throw new Error("Tidak ada akun email yang sedang masuk.");
+        await reauthenticateWithCredential(account, EmailAuthProvider.credential(account.email, current));
+        await updatePassword(account, next);
       },
       logOut: async () => {
         setLoggingOut(true);

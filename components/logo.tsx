@@ -2,7 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 import logoMark from "@/public/images/logo-mark.png";
 
-export function Logo({ href = "/", inverted = false }: { href?: string; inverted?: boolean }) {
+/** `compact`: di bilah yang padat, tulisan disembunyikan pada layar sempit supaya tidak patah dua baris. */
+export function Logo({ href = "/", inverted = false, compact = false }: { href?: string; inverted?: boolean; compact?: boolean }) {
   return (
     <Link
       href={href}
@@ -13,7 +14,7 @@ export function Logo({ href = "/", inverted = false }: { href?: string; inverted
       <span className="grid size-10 place-items-center rounded-[11px] bg-card/95 p-1 shadow-[0_2px_0_rgb(29_33_88/0.14)]">
         <Image src={logoMark} alt="" width={32} height={42} className="h-8 w-auto object-contain" priority />
       </span>
-      <span>Twist &amp; Tally</span>
+      <span className={compact ? "whitespace-nowrap max-[27rem]:sr-only md:max-lg:sr-only" : undefined}>Twist &amp; Tally</span>
     </Link>
   );
 }

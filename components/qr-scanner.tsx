@@ -6,7 +6,25 @@ import jsQR from "jsqr";
 import { Icon } from "./icons";
 import { Button } from "./ui";
 
-type Status = "idle" | "starting" | "scanning" | "denied" | "unavailable";
+type Problem = "denied" | "no-camera" | "busy" | "insecure" | "unsupported" | "failed";
+type Status = "idle" | "starting" | "scanning" | Problem;
+
+const problems: Record<Problem, { title: string; body: string }> = {
+  denied: { title: "Izin kamera ditolak", body: "Izinkan kamera lewat ikon gembok di bilah alamat, lalu coba lagi." },
+  "no-camera": { title: "Kamera tidak ditemukan", body: "Perangkat ini tidak punya kamera, atau kameranya dimatikan." },
+  busy: { title: "Kamera tidak bisa dipakai", body: "Tutup aplikasi atau tab lain yang memakai kamera, lalu coba lagi." },
+  insecure: { title: "Kamera diblokir", body: "Kamera hanya jalan di alamat https atau localhost." },
+  unsupported: { title: "Browser tidak mendukung kamera", body: "Buka halaman ini di Chrome atau Safari." },
+  failed: { title: "Kamera gagal dibuka", body: "Coba lagi sebentar lagi." },
+};
+
+function problemFrom(error: unknown): Problem {
+  const name = error instanceof DOMException ? error.name : "";
+  if (name === "NotAllowedError" || name === "SecurityError") return "denied";
+  if (name === "NotFoundError" || name === "OverconstrainedError") return "no-camera";
+  if (name === "NotReadableError" || name === "AbortError") return "busy";
+  return "failed";
+}
 
 const SCAN_WIDTH = 480;
 const SCAN_INTERVAL_MS = 110;
@@ -53,7 +71,7 @@ export function QrScanner({ onText, autoStart = true }: { onText: (text: string)
 
     async function start() {
       if (!navigator.mediaDevices?.getUserMedia) {
-        setStatus("unavailable");
+        setStatus(window.isSecureContext ? "unsupported" : "insecure");
         return;
       }
       try {
@@ -73,8 +91,7 @@ export function QrScanner({ onText, autoStart = true }: { onText: (text: string)
         frame = requestAnimationFrame(tick);
       } catch (error) {
         if (cancelled) return;
-        const name = error instanceof DOMException ? error.name : "";
-        setStatus(name === "NotAllowedError" || name === "SecurityError" ? "denied" : "unavailable");
+        setStatus(problemFrom(error));
       }
     }
 
@@ -97,6 +114,8 @@ export function QrScanner({ onText, autoStart = true }: { onText: (text: string)
     setStatus("idle");
   }, []);
 
+  const problem = status === "idle" || status === "starting" || status === "scanning" ? null : problems[status];
+
   return (
     <div className="patch patch-ink mx-auto grid w-full max-w-sm gap-2 p-3">
       <div className="relative aspect-square overflow-hidden rounded-[10px] bg-[#0d1024]">
@@ -116,13 +135,13 @@ export function QrScanner({ onText, autoStart = true }: { onText: (text: string)
         )}
 
         {status !== "scanning" && (
-          <div className="absolute inset-0 grid place-items-center p-6 text-center text-on-fill">
+          <div className="absolute inset-0 grid place-items-center p-4 text-center text-on-fill sm:p-6">
             {status === "idle" && (
               <div className="grid justify-items-center gap-3">
                 <Icon name="camera" size={38} />
                 <p className="font-bold">Kamera scanner QR</p>
                 <p className="text-sm text-on-fill/85">
-                  Tekan tombol di bawah untuk menyalakan kamera dan memindai QR tempat sampah.
+                  Tekan tombol di bawah untuk menyalakan kamera dan memindai QR di layar stasiun.
                 </p>
                 <Button variant="thread" size="sm" onClick={retry}>
                   Aktifkan kamera QR
@@ -135,27 +154,13 @@ export function QrScanner({ onText, autoStart = true }: { onText: (text: string)
                 <p className="text-sm font-bold">Meminta izin kamera...</p>
               </div>
             )}
-            {status === "denied" && (
-              <div className="grid justify-items-center gap-3">
+            {problem && (
+              <div role="alert" className="grid justify-items-center gap-3">
                 <Icon name="camera" size={34} />
-                <p className="font-bold">Izin kamera ditolak</p>
-                <p className="text-sm text-on-fill/85">
-                  Izinkan kamera lewat ikon gembok di bilah alamat, lalu coba lagi. Atau tulis kode setoran secara manual di bawah.
-                </p>
+                <p className="font-bold">{problem.title}</p>
+                <p className="text-sm text-on-fill/85">{problem.body} Atau ketik ID Stasiun di bawah.</p>
                 <Button variant="thread" size="sm" onClick={retry}>
                   Coba aktifkan kamera lagi
-                </Button>
-              </div>
-            )}
-            {status === "unavailable" && (
-              <div className="grid justify-items-center gap-3">
-                <Icon name="camera" size={34} />
-                <p className="font-bold">Kamera tidak tersedia</p>
-                <p className="text-sm text-on-fill/85">
-                  Browser hanya mengizinkan kamera di alamat https atau localhost. Tulis kode setoran secara manual di bawah.
-                </p>
-                <Button variant="thread" size="sm" onClick={retry}>
-                  Coba lagi
                 </Button>
               </div>
             )}

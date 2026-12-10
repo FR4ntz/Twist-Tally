@@ -13,7 +13,7 @@ import {
 } from "@/lib/actions";
 import { useAuth } from "@/lib/auth-context";
 import { useCelebration } from "@/lib/celebrate";
-import { extractSampahId, extractTicketId, fillPercent } from "@/lib/format";
+import { extractSampahId, extractTicketId, fillPercent, stationName } from "@/lib/format";
 import { useDoc, useNow } from "@/lib/hooks";
 import { sortTiers, sumPoints, withDefaults } from "@/lib/points";
 import type { Bin, Deposit, PointsSettings } from "@/lib/types";
@@ -26,14 +26,28 @@ import { Button, Chip, ErrorState, FillGauge, LinkButton, LoadingBlock, PageTitl
 
 const LIVE_SENSOR_TTL_MS = 15_000;
 
+/** Judul kartu penutup, sesuai nasib botol di sesi yang baru berakhir. */
+const endings = {
+  claimed: { title: "Poin Diklaim & Hubungan Diputus", note: null },
+  pending: { title: "Hubungan Diputus, Poin Belum Diklaim", note: "Tekan tombol klaim di atas sebelum hitung mundur habis." },
+  expired: { title: "Hubungan Diputus, Poin Hangus", note: "Batas waktu klaim setoran tadi sudah habis." },
+  unsent: { title: "Hubungan Diputus, Botol Belum Dikirim", note: "Poin belum masuk karena botolnya belum dikirim dari layar stasiun." },
+  empty: { title: "Hubungan Diputus (Belum Ada Botol)", note: "Tidak ada poin yang diklaim." },
+};
+
 export function ConnectView() {
   const searchParams = useSearchParams();
   const ticketId = extractTicketId(searchParams.get("tiket") ?? "");
-  if (ticketId) return <TicketClaimView ticketId={ticketId} />;
-
   const sampahId = extractSampahId(searchParams.get("sampah") ?? "");
   const scanNonce = searchParams.get("scan");
-  return <BinConnectView sampahId={sampahId} scanNonce={scanNonce} />;
+
+  // Next menyimpan state halaman ini saat pindah rute. Tiap scan baru harus mulai dari nol, tetapi
+  // kuncinya tidak boleh berubah saat ?scan= dibuang dari alamat setelah tersambung.
+  const [scanKey, setScanKey] = useState(scanNonce);
+  if (scanNonce && scanNonce !== scanKey) setScanKey(scanNonce);
+
+  if (ticketId) return <TicketClaimView key={ticketId} ticketId={ticketId} />;
+  return <BinConnectView key={`${sampahId}:${scanKey}`} sampahId={sampahId} scanNonce={scanNonce} />;
 }
 
 /** Alur: scan QR dari /scan -> terhubung sekali -> setor multi-botol -> klaim & putus -> wajib scan ulang jika mau lagi. */
@@ -48,6 +62,9 @@ function BinConnectView({ sampahId, scanNonce }: { sampahId: string | null; scan
   const [connectedOnce, setConnectedOnce] = useState(false);
   const [sessionEnded, setSessionEnded] = useState(false);
   const [needsFreshScan, setNeedsFreshScan] = useState(false);
+  const [claimedHere, setClaimedHere] = useState(false);
+  const [sessionStart, setSessionStart] = useState<number | null>(null);
+  const [unsentCount, setUnsentCount] = useState(0);
   const autoTriedRef = useRef<string | null>(null);
 
   const data = bin.data;
@@ -56,6 +73,14 @@ function BinConnectView({ sampahId, scanNonce }: { sampahId: string | null; scan
   const session = data ? liveSession(data, now) : null;
   const mine = Boolean(session && session.userId === user?.uid);
   const taken = Boolean(session && session.userId !== user?.uid);
+
+  // Diingat selama tersambung, karena data sesi sudah kosong saat kartu penutup ditampilkan.
+  if (session && mine) {
+    const startedAt = session.startedAt?.toMillis() ?? null;
+    if (startedAt !== null && startedAt !== sessionStart) setSessionStart(startedAt);
+    const inBasket = session.basket?.length ?? 0;
+    if (inBasket !== unsentCount) setUnsentCount(inBasket);
+  }
 
   // Hubungkan HANYA bila datang dari hasil scan kamera baru (bukan refresh / klik hubungkan ulang).
   useEffect(() => {
@@ -85,9 +110,10 @@ function BinConnectView({ sampahId, scanNonce }: { sampahId: string | null; scan
     connectToBin(data.sampahId, profile, settings.sessionExpiryMinutes)
       .then(() => {
         setConnectedOnce(true);
-        toast.ok(`Akun ${profile.name} terhubung ke ${data.name}.`);
+        toast.ok(`Akun ${profile.name} terhubung ke ${stationName(data.name)}.`);
       })
       .catch((error) => {
+        setNeedsFreshScan(true);
         toast.error(error instanceof ActionError ? error.message : "Gagal menghubungkan akun.");
       });
   }, [
@@ -152,13 +178,26 @@ function BinConnectView({ sampahId, scanNonce }: { sampahId: string | null; scan
 
   const ended = sessionEnded || (connectedOnce && !mine);
 
-  async function disconnect(silent = false) {
+  // Dibaca juga dari data setoran, supaya klaim dari tab atau perangkat lain ikut terhitung.
+  const sinceStart = (deposits.data ?? []).filter((d) => d.binId === data.sampahId && sessionStart !== null);
+  const claimed =
+    claimedHere || sinceStart.some((d) => d.status === "claimed" && (d.claimedAt?.toMillis() ?? 0) >= sessionStart!);
+  const lapsed = sinceStart.some(
+    (d) =>
+      (d.createdAt?.toMillis() ?? 0) >= sessionStart! &&
+      (d.status === "expired" || (d.status === "pending" && d.expiresAt.toMillis() <= now)),
+  );
+  const ending = endings[claimed ? "claimed" : myPending.length > 0 ? "pending" : lapsed ? "expired" : unsentCount > 0 ? "unsent" : "empty"];
+  const connecting = !ended && !needsFreshScan;
+
+  async function disconnect(afterClaim = false) {
     if (!data) return;
     setBusy(true);
     try {
+      if (afterClaim) setClaimedHere(true);
       setSessionEnded(true);
       await disconnectFromBin(data.sampahId);
-      if (!silent) toast.ok("Hubungan dengan stasiun diputus.");
+      if (!afterClaim) toast.ok("Hubungan dengan stasiun diputus.");
     } catch {
       toast.error("Hubungan belum terputus. Coba lagi sebentar lagi.");
     } finally {
@@ -168,7 +207,7 @@ function BinConnectView({ sampahId, scanNonce }: { sampahId: string | null; scan
 
   return (
     <div className="mx-auto grid max-w-2xl gap-6">
-      <PageTitle title={data.name} className="mb-0">
+      <PageTitle title={stationName(data.name)} className="mb-0">
         {data.location} · {tiers.map((t) => `${t.label} ${t.points}p`).join(" / ")}
       </PageTitle>
 
@@ -181,7 +220,7 @@ function BinConnectView({ sampahId, scanNonce }: { sampahId: string | null; scan
             {taken && <Chip tone="danger">Dipakai Orang Lain</Chip>}
             {!session && <Chip tone="plain">Stasiun Bebas</Chip>}
           </div>
-          <FillGauge percent={percent} label={`Isi ${data.name}`} />
+          <FillGauge percent={percent} label={`Isi ${stationName(data.name)}`} />
           <p className="text-sm text-ink-soft">
             {data.bottleCount} dari {data.capacityBottles} botol terisi.
           </p>
@@ -218,8 +257,21 @@ function BinConnectView({ sampahId, scanNonce }: { sampahId: string | null; scan
                     Halo, {session.userName}
                   </h2>
                   <p className="mt-1.5 text-sm text-on-fill/90">
-                    Taruh botol satu per satu di alas sensor. Setelah selesai, tekan <strong>Klaim &amp; Selesai</strong>{" "}
-                    lalu antre kembali bila ingin setor lagi.
+                    {myPending.length > 0 ? (
+                      <>
+                        Poinmu sudah dikirim. Tekan tombol <strong>Klaim &amp; Selesai</strong> di atas.
+                      </>
+                    ) : basket.length > 0 ? (
+                      <>
+                        Tambah botol lagi, atau tekan <strong>Kirim Klaim</strong> di layar stasiun. Setelah itu tombol{" "}
+                        <strong>Klaim &amp; Selesai</strong> muncul di sini.
+                      </>
+                    ) : (
+                      <>
+                        Taruh botol satu per satu di alas sensor. Tombol <strong>Klaim &amp; Selesai</strong> baru muncul
+                        setelah minimal 1 botol terdeteksi dan <strong>Kirim Klaim</strong> ditekan di layar stasiun.
+                      </>
+                    )}
                   </p>
                 </div>
                 <div className="rounded-full bg-card p-0.5 text-ink">
@@ -298,24 +350,27 @@ function BinConnectView({ sampahId, scanNonce }: { sampahId: string | null; scan
             </LinkButton>
           </motion.section>
         ) : (
+          // Tanpa opacity: kartu dan tombolnya harus terbaca penuh sejak frame pertama.
           <motion.section
             key="scan-required"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={{ y: 12 }}
+            animate={{ y: 0 }}
             exit={{ opacity: 0 }}
             className="patch grid gap-4 p-6"
           >
             <Chip tone={ended ? "denim" : "thread"}>
-              {ended ? "Sesi Selesai" : "Perlu Scan Ulang QR"}
+              {ended ? "Sesi Selesai" : connecting ? "Menghubungkan" : "Perlu Scan Ulang QR"}
             </Chip>
             <h2 className="text-3xl">
-              {ended ? "Poin Diklaim & Hubungan Diputus" : "Scan QR Stasiun untuk Terhubung"}
+              {ended ? ending.title : connecting ? "Menghubungkan ke Stasiun..." : "Scan QR Stasiun untuk Terhubung"}
             </h2>
-            <p className="text-ink-soft">
-              {ended || needsFreshScan
-                ? "Demi antrean yang adil agar tidak berebutan koneksi, setiap sesi baru wajib memindai ulang QR di layar stasiun lewat menu Scan QR."
-                : "Membuka koneksi QR baru..."}
-            </p>
+            {ended && ending.note && <p className="font-bold">{ending.note}</p>}
+            {!connecting && (
+              <p className="text-ink-soft">
+                Demi antrean yang adil agar tidak berebutan koneksi, setiap sesi baru wajib memindai ulang QR di layar
+                stasiun lewat menu Scan QR.
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               <LinkButton href="/scan" variant="thread" className="min-h-12 flex-1">
                 Scan Ulang QR
@@ -373,7 +428,7 @@ function TicketClaimView({ ticketId }: { ticketId: string }) {
     setBusy(true);
     try {
       const result = await claimDeposit(user.uid, ticketId, profile?.name);
-      useCelebration.getState().fire(`+${result.points}`, `poin masuk dari ${deposit?.binName ?? "Twist & Tally"}`);
+      useCelebration.getState().fire(`+${result.points}`, `poin masuk dari ${stationName(deposit?.binName ?? "Twist & Tally")}`);
     } catch (error) {
       toast.error(error instanceof ActionError ? error.message : "Klaim gagal. Coba lagi sebentar lagi.");
     } finally {
@@ -384,7 +439,7 @@ function TicketClaimView({ ticketId }: { ticketId: string }) {
   return (
     <div className="mx-auto grid max-w-md gap-5">
       <PageTitle title="Klaim Poin Botol" className="mb-0">
-        {deposit.binName}
+        {stationName(deposit.binName)}
       </PageTitle>
       {claimedByMe ? (
         <div className="patch patch-denim relative grid gap-4 overflow-hidden p-6 text-center">

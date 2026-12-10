@@ -68,18 +68,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
-  const onDashboard = isActive("/dashboard");
-  const visibleLinks = onDashboard ? navLinks.filter((l) => l.href !== "/dashboard") : navLinks;
 
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-40 border-b border-edge/30 bg-paper/92 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-1.5 sm:px-6">
-          <Logo href="/" />
+          <Logo href="/" compact />
 
           <div className="flex items-center gap-2 sm:gap-3">
             <nav aria-label="Menu utama" className="hidden items-center gap-1 md:flex">
-              {visibleLinks.map((item) => {
+              {navLinks.map((item) => {
                 const active = isActive(item.href) || (item.href === "/scan" && isActive("/hubung"));
                 return (
                   <Link
@@ -112,12 +110,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Points value={profile.points} />
             </Link>
 
+            {/* Sengaja polos: ini keluar ke halaman depan, bukan beranda akun. */}
             <Link
               href="/"
-              className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[10px] border-2 border-ink bg-thread px-3.5 text-sm font-bold text-thread-ink shadow-[0_2px_0_var(--ink)] transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105 active:translate-y-px"
+              className="inline-flex min-h-11 items-center whitespace-nowrap rounded-[10px] px-2 text-sm font-bold text-ink-soft underline underline-offset-4 hover:bg-paper-deep hover:text-ink"
             >
-              <Icon name="home" size={16} />
-              Utama
+              Beranda Web
             </Link>
           </div>
         </div>

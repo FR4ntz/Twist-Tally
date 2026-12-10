@@ -7,6 +7,7 @@ import { ActionError, claimDeposit, disconnectFromBin, expireDeposit } from "@/l
 import { useArduinoSerial } from "@/lib/arduino-serial";
 import { useAuth } from "@/lib/auth-context";
 import { useCelebration } from "@/lib/celebrate";
+import { stationName } from "@/lib/format";
 import { useCollection, useNow } from "@/lib/hooks";
 import type { Deposit, WithId } from "@/lib/types";
 import { Burst } from "./burst";
@@ -32,7 +33,7 @@ function useClaim(deposit: WithId<Deposit>, onDisconnect?: () => Promise<void> |
     try {
       const result = await claimDeposit(user.uid, deposit.id);
       useArduinoSerial.getState().consumeCurrentBottle();
-      useCelebration.getState().fire(`+${result.points}`, `poin masuk dari ${deposit.binName}`);
+      useCelebration.getState().fire(`+${result.points}`, `poin masuk dari ${stationName(deposit.binName)}`);
       if (onDisconnect) {
         await onDisconnect();
       } else if (andDisconnect || deposit.binId) {
@@ -71,11 +72,11 @@ export function ClaimCard({
       animate={{ y: 0, opacity: 1 }}
       transition={{ type: "spring", stiffness: 190, damping: 18 }}
       className="receipt px-6 pb-10 pt-5"
-      aria-label={`Setoran ${deposit.points} poin dari ${deposit.binName}`}
+      aria-label={`Setoran ${deposit.points} poin dari ${stationName(deposit.binName)}`}
     >
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-sm text-ink-soft">{deposit.binName}</p>
+          <p className="text-sm text-ink-soft">{stationName(deposit.binName)}</p>
           <p className="font-display text-3xl font-black leading-tight">Poin dari sensor</p>
         </div>
         <Countdown expiresAt={deposit.expiresAt} totalMs={totalMs(deposit)} size={60} label="Batas klaim" />
@@ -119,7 +120,7 @@ export function ClaimBanner() {
   useEffect(() => {
     for (const d of deposits.data ?? []) {
       if (d.status === "pending") {
-        watching.current.set(d.id, { points: d.points, bin: d.binName });
+        watching.current.set(d.id, { points: d.points, bin: stationName(d.binName) });
         if (d.expiresAt.toMillis() <= now && !sweeping.current.has(d.id)) {
           sweeping.current.add(d.id);
           expireDeposit(d.id).catch(() => sweeping.current.delete(d.id));
@@ -176,7 +177,7 @@ function ClaimBannerBody({ deposit, extra }: { deposit: WithId<Deposit>; extra: 
       </div>
       <div className="min-w-0 flex-1">
         <p className="truncate font-bold">
-          {deposit.points} poin dari {deposit.binName}
+          {deposit.points} poin dari {stationName(deposit.binName)}
         </p>
         <p className="text-sm text-on-fill/85">
           Klaim sebelum hangus{extra > 0 ? `, +${extra} setoran lagi` : ""}

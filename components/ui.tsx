@@ -105,14 +105,16 @@ export function Field({
   return (
     // content-start: saat sebaris dengan field yang punya hint, label dan input tidak ikut meregang.
     <div className="grid content-start gap-1.5">
-      <label htmlFor={id} className="text-sm font-bold">
+      <label htmlFor={id} className="flex items-center gap-1.5 text-sm font-bold">
         {label}
+        {props.readOnly && <Icon name="lock" size={14} className="text-ink-soft" />}
       </label>
       <input
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={error || hint ? `${id}-note` : undefined}
-        className={cn(fieldBase, className)}
+        // Bukan lewat fieldBase: pseudo-class :read-only juga cocok untuk semua <select>.
+        className={cn(fieldBase, props.readOnly && "cursor-default border-dashed bg-paper-deep text-ink-soft", className)}
         {...props}
       />
       {(error || hint) && (

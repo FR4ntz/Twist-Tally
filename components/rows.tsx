@@ -1,7 +1,7 @@
 "use client";
 
 import { QRCodeSVG } from "qrcode.react";
-import { formatDateTime, groupCode } from "@/lib/format";
+import { formatDateTime, groupCode, stationName } from "@/lib/format";
 import type { Deposit, LedgerEntry, Redemption, RedemptionStatus, WithId } from "@/lib/types";
 import { Icon } from "./icons";
 import { Chip, Points, Sheet } from "./ui";
@@ -40,7 +40,8 @@ export function LedgerRow({ entry }: { entry: WithId<LedgerEntry> }) {
           : entry.type === "koreksi"
             ? "Koreksi dari admin"
             : `Poin kembali: ${entry.rewardName ?? "hadiah"}`;
-  const context = entry.type === "setor" ? entry.binName : entry.type === "koreksi" ? entry.note : undefined;
+  const station = entry.type === "setor" && entry.binName ? stationName(entry.binName) : undefined;
+  const context = entry.type === "koreksi" ? entry.note : station;
   const detail = context ? `${context}, ${formatDateTime(entry.createdAt)}` : formatDateTime(entry.createdAt);
 
   return (

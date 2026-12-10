@@ -1,13 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useLayoutEffect, useState, type FormEvent } from "react";
 import { renameUser } from "@/lib/actions";
-import { useAuth } from "@/lib/auth-context";
+import { authErrorCode, authErrorMessage, useAuth } from "@/lib/auth-context";
 import { formatNumber } from "@/lib/format";
 import { Icon } from "./icons";
 import { toast, useTheme } from "./providers";
-import { Button, Field, LinkButton, PageTitle, Switch } from "./ui";
+import { Button, Field, LinkButton, PageTitle, Sheet, Switch } from "./ui";
 
 export function ProfileView({ embedded = false }: { embedded?: boolean }) {
   const router = useRouter();
@@ -16,8 +16,13 @@ export function ProfileView({ embedded = false }: { embedded?: boolean }) {
   const [name, setName] = useState(profile?.name ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [changingPassword, setChangingPassword] = useState(false);
+
+  // Halaman ini disimpan saat pindah rute; isian kata sandi tidak boleh ikut tersimpan.
+  useLayoutEffect(() => () => setChangingPassword(false), []);
 
   if (!profile || !user) return null;
+  const hasPassword = user.providerData.some((p) => p.providerId === "password");
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -71,6 +76,26 @@ export function ProfileView({ embedded = false }: { embedded?: boolean }) {
         </Button>
       </form>
 
+      <section aria-labelledby="sandi" className="patch flex flex-wrap items-center justify-between gap-3 p-5">
+        <div className="min-w-[12rem] flex-1">
+          <h2 id="sandi" className="font-sans text-base font-bold">
+            Kata sandi
+          </h2>
+          <p className="text-sm text-ink-soft">
+            {hasPassword ? "Dipakai untuk masuk dengan email." : "Akun ini masuk lewat Google, jadi kata sandinya diatur di akun Google."}
+          </p>
+        </div>
+        {hasPassword && (
+          <Button variant="ghost" size="sm" onClick={() => setChangingPassword(true)}>
+            Ubah kata sandi
+          </Button>
+        )}
+      </section>
+
+      <Sheet open={changingPassword} onClose={() => setChangingPassword(false)} title="Ubah kata sandi">
+        <PasswordForm onDone={() => setChangingPassword(false)} />
+      </Sheet>
+
       <div className="patch p-5">
         <Switch checked={theme === "dark"} onChange={(on) => setTheme(on ? "dark" : "light")} label="Tampilan gelap" />
       </div>
@@ -88,5 +113,61 @@ export function ProfileView({ embedded = false }: { embedded?: boolean }) {
         </Button>
       </div>
     </div>
+  );
+}
+
+/** Dipasang di dalam Sheet, jadi isiannya hilang begitu lembar ditutup. */
+function PasswordForm({ onDone }: { onDone: () => void }) {
+  const { changePassword } = useAuth();
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [repeat, setRepeat] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [errors, setErrors] = useState<{ current?: string; next?: string; repeat?: string; form?: string }>({});
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const found: typeof errors = {};
+    if (!current) found.current = "Isi kata sandi yang sekarang.";
+    if (next.length < 6) found.next = "Pakai minimal 6 karakter.";
+    else if (next === current) found.next = "Harus berbeda dari kata sandi sekarang.";
+    if (repeat !== next) found.repeat = "Belum sama dengan kata sandi baru.";
+    setErrors(found);
+    if (Object.keys(found).length > 0) return;
+
+    setBusy(true);
+    try {
+      await changePassword(current, next);
+      toast.ok("Kata sandi diperbarui.");
+      onDone();
+    } catch (error) {
+      const code = authErrorCode(error);
+      if (code === "auth/invalid-credential" || code === "auth/wrong-password") {
+        setErrors({ current: "Kata sandi sekarang salah." });
+      } else if (code === "auth/weak-password" || code === "auth/password-does-not-meet-requirements") {
+        setErrors({ next: "Kata sandi baru terlalu lemah. Coba yang lebih panjang." });
+      } else {
+        // Ditulis di dalam lembar: toast tertutup oleh dialog modal.
+        setErrors({ form: authErrorMessage(error) });
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="grid gap-4">
+      <Field label="Kata sandi sekarang" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} error={errors.current} />
+      <Field label="Kata sandi baru" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} error={errors.next} />
+      <Field label="Ulangi kata sandi baru" type="password" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} error={errors.repeat} />
+      {errors.form && (
+        <p role="alert" className="text-sm font-bold text-danger">
+          {errors.form}
+        </p>
+      )}
+      <Button type="submit" loading={busy}>
+        Simpan kata sandi
+      </Button>
+    </form>
   );
 }

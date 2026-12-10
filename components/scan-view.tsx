@@ -33,7 +33,7 @@ export function ScanView({ embedded = false }: { embedded?: boolean }) {
       return true;
     }
 
-    setError("Kode tidak dikenali. Gunakan ID stasiun (contoh: SB-8GNL) atau pindai QR Twist & Tally.");
+    setError("Kode tidak dikenali. Ketik ID Stasiun (contoh: SB-8GNL) atau pindai QR di layar stasiun.");
     return false;
   }
 
@@ -62,7 +62,7 @@ export function ScanView({ embedded = false }: { embedded?: boolean }) {
 
       <form onSubmit={submitManual} noValidate className="patch grid gap-3 p-4">
         <Field
-          label="Atau masukkan ID stasiun / kode tiket"
+          label="Atau ketik ID Stasiun"
           placeholder="Contoh: SB-8GNL"
           value={manualCode}
           onChange={(e) => {
@@ -72,10 +72,10 @@ export function ScanView({ embedded = false }: { embedded?: boolean }) {
           autoCapitalize="characters"
           autoComplete="off"
           spellCheck={false}
-          hint="Berguna jika kamera tidak tersedia atau izin kamera ditolak."
+          hint="ID Stasiun tertulis di layar stasiun, di atas kode QR."
         />
         <Button type="submit" variant="thread" disabled={!manualCode.trim()}>
-          Lanjutkan ke Stasiun
+          Hubungkan ke Stasiun
         </Button>
       </form>
 

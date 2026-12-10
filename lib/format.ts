@@ -86,6 +86,19 @@ export function formatNumber(value: number): string {
   return number.format(value);
 }
 
+/** Nama stasiun yang cuma angka atau satu-dua huruf ("1", "A") dibaca janggal di tengah kalimat. */
+export function stationName(name: string): string {
+  const clean = name.trim();
+  return /^(\d+|.{1,2})$/.test(clean) ? `Stasiun ${clean}` : clean;
+}
+
+/** `from` dan `to` berformat YYYY-MM-DD dari input tanggal (kosong = tanpa batas), dibandingkan menurut jam lokal. */
+export function inDateRange(value: Timestamp | null | undefined, from: string, to: string): boolean {
+  const date = toDate(value) ?? new Date();
+  const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+  return (!from || day >= from) && (!to || day <= to);
+}
+
 export function fillPercent(bottleCount: number, capacity: number): number {
   if (capacity <= 0) return 0;
   return Math.min(100, Math.round((bottleCount / capacity) * 100));

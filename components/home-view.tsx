@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
 import { liveSession } from "@/lib/actions";
 import { useAuth } from "@/lib/auth-context";
-import { fillPercent, formatNumber } from "@/lib/format";
+import { fillPercent, formatNumber, stationName } from "@/lib/format";
 import { useCollection, useNow } from "@/lib/hooks";
 import type { Bin, LedgerEntry, Reward } from "@/lib/types";
 import { BinArt } from "./bin-art";
@@ -77,7 +77,7 @@ export function HomeView() {
             </span>
             <span className="min-w-0 flex-1">
               <span className="block font-display text-2xl font-black leading-tight">
-                Tersambung ke {connected.name}
+                Tersambung ke {stationName(connected.name)}
               </span>
               <span className="block text-sm text-on-fill/85">
                 Taruh botol di alas agar sensor membaca ukuran dan poinnya masuk ke akunmu.
@@ -242,7 +242,7 @@ export function HomeView() {
                       <span className="min-w-0 flex-1">
                         <span className="flex items-start justify-between gap-2">
                           <span className="min-w-0">
-                            <span className="block break-words font-display text-2xl font-black leading-tight">{bin.name}</span>
+                            <span className="block break-words font-display text-2xl font-black leading-tight">{stationName(bin.name)}</span>
                             <span className="block break-words text-sm text-ink-soft">
                               {bin.location} · {bin.sampahId}
                             </span>
@@ -250,7 +250,7 @@ export function HomeView() {
                           {percent >= 80 && <Chip tone="thread">Hampir penuh</Chip>}
                         </span>
                         <span className="mt-2 block">
-                          <FillGauge percent={percent} label={`Isi ${bin.name}`} />
+                          <FillGauge percent={percent} label={`Isi ${stationName(bin.name)}`} />
                         </span>
                       </span>
                     </Link>
