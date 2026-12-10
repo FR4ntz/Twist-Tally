@@ -11,7 +11,8 @@ export function Logo({ href = "/", inverted = false, compact = false }: { href?:
         inverted ? "text-on-fill" : "text-ink"
       }`}
     >
-      <span className="grid size-10 place-items-center rounded-[11px] bg-card/95 p-1 shadow-[0_2px_0_rgb(29_33_88/0.14)]">
+      {/* Warna tetap, bukan bg-card: bagian atas logo navy dan hilang di atas kartu gelap. */}
+      <span className="grid size-10 place-items-center rounded-[11px] bg-[#fbf8f1] p-1 shadow-[0_2px_0_rgb(29_33_88/0.14)]">
         <Image src={logoMark} alt="" width={32} height={42} className="h-8 w-auto object-contain" priority />
       </span>
       <span className={compact ? "whitespace-nowrap max-[27rem]:sr-only md:max-lg:sr-only" : undefined}>Twist &amp; Tally</span>
