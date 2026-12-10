@@ -57,18 +57,14 @@ const SMOOTH_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 export function TeamCredits() {
   return (
-    <section
-      id="credit"
-      aria-labelledby="judul-credit"
-      className="scroll-mt-16 border-t border-edge/30 bg-paper-deep/45 px-4 py-10 sm:px-6 sm:py-14"
-    >
+    <section aria-labelledby="judul-credit" className="px-4 py-8 sm:px-6 sm:py-12">
       <div className="mx-auto max-w-5xl">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <Chip tone="denim">Credit Tim</Chip>
-            <h2 id="judul-credit" className="mt-2.5 text-3xl sm:text-4xl">
+            <h1 id="judul-credit" className="mt-2.5 text-4xl sm:text-5xl">
               Enam prodi di balik Twist &amp; Tally
-            </h2>
+            </h1>
             <p className="mt-2 max-w-2xl text-sm text-ink-soft sm:text-base">
               Kolaborasi mahasiswa lintas program studi dalam merancang perangkat keras, aplikasi web, identitas visual,
               hingga konstruksi tempat sampah pintar.
@@ -128,7 +124,7 @@ export function TeamCredits() {
 
                   <div className="flex min-w-0 flex-1 flex-col justify-between gap-2.5 px-0.5">
                     <div className="flex items-start justify-between gap-2">
-                      <h3 className="min-w-0 break-words text-2xl leading-[1.06] text-ink">{member.name}</h3>
+                      <h2 className="min-w-0 break-words text-2xl leading-[1.06] text-ink">{member.name}</h2>
                       <span className="shrink-0 pt-0.5 font-mono text-xs font-bold text-ink-soft">{number}</span>
                     </div>
                     <div className="pt-0.5">

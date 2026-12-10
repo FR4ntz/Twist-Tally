@@ -16,7 +16,6 @@ import { FabricBackdrop } from "./fabric-backdrop";
 import { Icon, KainMark } from "./icons";
 import { Logo } from "./logo";
 import { Mascot, MascotDance } from "./mascot";
-import { TeamCredits } from "./team-credits";
 import { Button, Chip, LinkButton, Points } from "./ui";
 
 const DEMO_CAPACITY = 12;
@@ -86,9 +85,6 @@ export function Landing() {
                 Hadiah
               </a>
             )}
-            <a href="#credit" className="hidden min-h-11 items-center transition-colors hover:text-ink md:inline-flex">
-              Tim
-            </a>
             <a href="#tentang" className="hidden min-h-11 items-center transition-colors hover:text-ink md:inline-flex">
               Tentang
             </a>
@@ -290,8 +286,6 @@ export function Landing() {
         </section>
       )}
 
-      <TeamCredits />
-
       <footer id="tentang" className="scroll-mt-16 border-t border-edge/30 px-4 py-10 text-sm text-ink-soft sm:px-6">
         <div className="mx-auto flex max-w-5xl flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
@@ -301,9 +295,14 @@ export function Landing() {
               menjadi bahan produk baru.
             </p>
           </div>
-          <Link href="/admin" className="inline-flex min-h-11 items-center font-bold text-ink underline underline-offset-4">
-            Panel admin
-          </Link>
+          <div className="flex shrink-0 flex-wrap gap-x-6 font-bold text-ink">
+            <Link href="/credit" className="inline-flex min-h-11 items-center underline underline-offset-4">
+              Credit Tim
+            </Link>
+            <Link href="/admin" className="inline-flex min-h-11 items-center underline underline-offset-4">
+              Panel admin
+            </Link>
+          </div>
         </div>
       </footer>
     </div>
