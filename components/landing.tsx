@@ -7,7 +7,7 @@ import { AnimatePresence, motion, useScroll, useSpring } from "framer-motion";
 import { useAuth } from "@/lib/auth-context";
 import { categoryLabel, formatNumber } from "@/lib/format";
 import { useCollection, useDoc, useVisitorInfo } from "@/lib/hooks";
-import { sortTiers, withDefaults } from "@/lib/points";
+import { MIN_BOTTLE_CM, sortTiers, withDefaults } from "@/lib/points";
 import type { Bin, PointsSettings, Reward } from "@/lib/types";
 import heroStationImg from "@/public/images/hero-recycle-station.jpg";
 import { AboutSection } from "./about-section";
@@ -373,7 +373,7 @@ function Calculator({ tiers, claimWindow }: { tiers: ReturnType<typeof sortTiers
                     {tier.upToCm === null
                       ? `> ${tiers[i - 1]?.upToCm ?? 0} cm`
                       : i === 0
-                        ? `<= ${tier.upToCm} cm`
+                        ? `${MIN_BOTTLE_CM}-${tier.upToCm} cm`
                         : `${(tiers[i - 1]?.upToCm ?? 0) + 1}-${tier.upToCm} cm`}
                   </span>
                   <Points value={tier.points} size={15} className="text-xs sm:text-sm" />

@@ -15,7 +15,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useCelebration } from "@/lib/celebrate";
 import { extractSampahId, extractTicketId, fillPercent, stationName } from "@/lib/format";
 import { useDoc, useNow } from "@/lib/hooks";
-import { sortTiers, sumPoints, withDefaults } from "@/lib/points";
+import { MIN_BOTTLE_CM, sortTiers, sumPoints, withDefaults } from "@/lib/points";
 import type { Bin, Deposit, PointsSettings } from "@/lib/types";
 import { BinArt } from "./bin-art";
 import { Burst } from "./burst";
@@ -319,7 +319,7 @@ function BinConnectView({ sampahId, scanNonce }: { sampahId: string | null; scan
               </div>
             </div>
 
-            {liveSensorFresh && liveSensorFresh.heightCm >= 3 && (
+            {liveSensorFresh && liveSensorFresh.heightCm >= MIN_BOTTLE_CM && (
               <div className="patch patch-linen flex flex-wrap items-center justify-between gap-3 border-2 border-thread p-4">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">Alas sensor membaca botol</p>

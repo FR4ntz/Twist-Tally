@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { saveSettings, saveVisitorInfo } from "@/lib/actions";
 import { DEFAULT_VISITOR_INFO, useDoc } from "@/lib/hooks";
-import { sortTiers, withDefaults } from "@/lib/points";
+import { MIN_BOTTLE_CM, sortTiers, withDefaults } from "@/lib/points";
 import type { PointsSettings, VisitorInfo } from "@/lib/types";
 import { toast } from "./providers";
 import { Button, ErrorState, Field, LoadingBlock, PageTitle, TextArea } from "./ui";
@@ -130,8 +130,8 @@ function Editor({ initial }: { initial: PointsSettings }) {
   return (
     <div className="max-w-2xl">
       <PageTitle title="Aturan poin">
-        Sensor membaca tinggi tiap botol. Tinggi menentukan tier, dan tier menentukan poinnya. Perubahan hanya berlaku untuk
-        setoran baru.
+        Sensor membaca tinggi tiap botol. Tinggi menentukan tier, dan tier menentukan poinnya. Benda di bawah {MIN_BOTTLE_CM} cm
+        tidak dihitung. Perubahan hanya berlaku untuk setoran baru.
       </PageTitle>
       <form onSubmit={submit} noValidate className="grid gap-5">
         <ul className="grid gap-3">

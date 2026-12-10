@@ -8,7 +8,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { liveSession } from "@/lib/actions";
 import { extractSampahId, fillPercent } from "@/lib/format";
 import { useCollection, useDoc, useNow, useOrigin, useVisitorInfo } from "@/lib/hooks";
-import { withDefaults } from "@/lib/points";
+import { MIN_BOTTLE_CM, withDefaults } from "@/lib/points";
 import type { Bin, PointsSettings } from "@/lib/types";
 import { BinArt } from "./bin-art";
 import { Countdown } from "./countdown";
@@ -94,7 +94,7 @@ function Screen({ id }: { id: string }) {
   const session = liveSession(data, now);
   const pending = data.pendingDeposit && data.pendingDeposit.expiresAt.toMillis() > now ? data.pendingDeposit : null;
   const liveAlas =
-    data.liveSensor && data.liveSensor.updatedAt && now - data.liveSensor.updatedAt.toMillis() <= 15_000 && data.liveSensor.heightCm >= 5
+    data.liveSensor && data.liveSensor.updatedAt && now - data.liveSensor.updatedAt.toMillis() <= 15_000 && data.liveSensor.heightCm >= MIN_BOTTLE_CM
       ? data.liveSensor
       : null;
   const percent = fillPercent(data.bottleCount, data.capacityBottles);

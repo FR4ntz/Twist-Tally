@@ -1,8 +1,11 @@
 import type { BottleReading, PointTier, PointsSettings } from "./types";
 
+/** Pembacaan di bawah tinggi ini tidak dianggap botol. */
+export const MIN_BOTTLE_CM = 5;
+
 export const DEFAULT_SETTINGS: PointsSettings = {
   tiers: [
-    { label: "Kecil", upToCm: 18, points: 5 },
+    { label: "Kecil", upToCm: 15, points: 5 },
     { label: "Sedang", upToCm: 25, points: 10 },
     { label: "Besar", upToCm: null, points: 20 },
   ],

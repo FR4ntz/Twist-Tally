@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { readBottle, sortTiers } from "@/lib/points";
+import { MIN_BOTTLE_CM, readBottle, sortTiers } from "@/lib/points";
 import type { PointTier } from "@/lib/types";
 import { Bottle } from "./bottle-art";
 import { Icon } from "./icons";
@@ -45,7 +45,7 @@ export function BottleScannerPad({
     };
   }, []);
 
-  const hasLiveBottle = liveHeightCm !== null && Number.isFinite(liveHeightCm) && liveHeightCm >= 5;
+  const hasLiveBottle = liveHeightCm !== null && Number.isFinite(liveHeightCm) && liveHeightCm >= MIN_BOTTLE_CM;
   const activeHeight = hasLiveBottle ? Math.min(60, Math.round(liveHeightCm * 10) / 10) : null;
   const reading = activeHeight !== null ? readBottle(activeHeight, sorted) : null;
 
@@ -54,7 +54,7 @@ export function BottleScannerPad({
   const rulerPercent = activeHeight !== null ? Math.min(100, Math.max(8, (clampedDisplay / MAX_DISPLAY_CM) * 100)) : 0;
 
   function triggerDetect() {
-    if (activeHeight === null || activeHeight < 5 || disabled || loading || scanning) return;
+    if (activeHeight === null || activeHeight < MIN_BOTTLE_CM || disabled || loading || scanning) return;
     setScanning(true);
     if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(25);
     const captured = Math.round(activeHeight * 10) / 10;

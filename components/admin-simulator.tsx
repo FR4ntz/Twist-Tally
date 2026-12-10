@@ -8,7 +8,7 @@ import { createDeposit, liveSession, publishLiveSensor } from "@/lib/actions";
 import { useArduinoSerial } from "@/lib/arduino-serial";
 import { fillPercent } from "@/lib/format";
 import { useCollection, useDoc, useNow, useOrigin } from "@/lib/hooks";
-import { readBottle, sampleHeight, sortTiers, sumPoints, withDefaults } from "@/lib/points";
+import { MIN_BOTTLE_CM, readBottle, sampleHeight, sortTiers, sumPoints, withDefaults } from "@/lib/points";
 import type { Bin, PointsSettings } from "@/lib/types";
 import { BinArt } from "./bin-art";
 import { BottleScannerPad } from "./bottle-scanner-pad";
@@ -94,7 +94,7 @@ export function AdminSimulator() {
       if (nowMs - prev.at < 450 && prev.height !== null && heightCm !== null) return;
 
       lastBroadcastRef.current = { at: nowMs, height: heightCm };
-      if (heightCm === null || heightCm < 5) {
+      if (heightCm === null || heightCm < MIN_BOTTLE_CM) {
         publishLiveSensor(targetBinId, null).catch(() => {});
         return;
       }
@@ -122,9 +122,9 @@ export function AdminSimulator() {
     handledRequestIdRef.current = req.id;
 
     const chosenHeight =
-      liveHeightCm !== null && liveHeightCm >= 5
+      liveHeightCm !== null && liveHeightCm >= MIN_BOTTLE_CM
         ? liveHeightCm
-        : req.heightCm !== null && req.heightCm >= 5
+        : req.heightCm !== null && req.heightCm >= MIN_BOTTLE_CM
           ? req.heightCm
           : null;
 
@@ -167,8 +167,8 @@ export function AdminSimulator() {
 
   function addCustom() {
     const value = Number(custom);
-    if (!Number.isFinite(value) || value < 5 || value > 60) {
-      setCustomError("Isi tinggi antara 5 dan 60 cm.");
+    if (!Number.isFinite(value) || value < MIN_BOTTLE_CM || value > 60) {
+      setCustomError(`Isi tinggi antara ${MIN_BOTTLE_CM} dan 60 cm.`);
       return;
     }
     setCustomError(null);
@@ -395,7 +395,7 @@ export function AdminSimulator() {
                     label="Tinggi sendiri (cm)"
                     type="number"
                     inputMode="decimal"
-                    min={5}
+                    min={MIN_BOTTLE_CM}
                     max={60}
                     value={custom}
                     onChange={(e) => setCustom(e.target.value)}

@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import { MIN_BOTTLE_CM } from "./points";
 
 type SerialReader = {
   read: () => Promise<{ value?: Uint8Array; done: boolean }>;
@@ -36,19 +37,35 @@ type DetectionState = {
   bestHeight: number;
   emptyCount: number;
   locked: boolean;
+  lastDistance: number | null;
+  /** Tinggi sensor yang dipakai sketch (jarak + tinggi), untuk mengoreksi hasil akhir bila alas dikalibrasi. */
+  firmwareBase: number | null;
 };
 
 function initialDetection(): DetectionState {
-  return { sampleCount: 0, bestHeight: 0, emptyCount: 0, locked: false };
+  return { sampleCount: 0, bestHeight: 0, emptyCount: 0, locked: false, lastDistance: null, firmwareBase: null };
 }
 
-const MIN_BOTTLE_CM = 3;
+/**
+ * Pesan layar untuk baris status sketch ber-flap. Kesiapan sensor hanya diketahui dari baris ini:
+ * botol yang ditaruh sebelum sketch siap tidak akan diukur.
+ */
+const FIRMWARE_STATUS: [RegExp, string][] = [
+  [/^Tidak ada botol$/i, "Alas kosong. Taruh botol di atas alas."],
+  [/^Konfirmasi deteksi/i, "Botol terbaca, sedang dipastikan. Jangan diangkat."],
+  [/^Botol terdeteksi secara stabil/i, "Botol stabil, sedang diukur. Jangan diangkat."],
+  [/^Konfirmasi area kosong/i, "Menunggu sensor siap..."],
+  [/^Siap mendeteksi botol berikutnya/i, "Siap. Taruh botol berikutnya."],
+  [/^Menunggu botol meninggalkan area/i, "Alas belum kosong. Angkat botol sampai muncul tulisan siap."],
+  [/^(?:Pengukuran ulang gagal|Pembacaan tidak konsisten)/i, "Pengukuran gagal. Angkat botol, tunggu tulisan siap, lalu taruh lagi."],
+];
 
 let activePort: SerialPort | null = null;
 let activeReader: SerialReader | null = null;
 let running = false;
 let intentionalDisconnect = false;
 let autoCaptureHandler: ((heightCm: number) => void) | null = null;
+let measuredHandler: ((heightCm: number) => void) | null = null;
 let detectionState: DetectionState = initialDetection();
 
 type ArduinoSerialStore = {
@@ -58,8 +75,12 @@ type ArduinoSerialStore = {
   liveHeightCm: number | null;
   liveDistanceCm: number | null;
   emptyDistanceCm: number | null;
+  /** Sketch ber-flap: Arduino mengukur sendiri lalu menjatuhkan botol, jadi web tinggal mencatat. */
+  autoMeasure: boolean;
   initSupport: () => void;
   setAutoCaptureHandler: (handler: ((heightCm: number) => void) | null) => void;
+  /** Dipanggil sekali per botol dengan hasil akhir dari sketch ber-flap. */
+  setMeasuredHandler: (handler: ((heightCm: number) => void) | null) => void;
   consumeCurrentBottle: (lockUntilEmpty?: boolean) => void;
   calibrateEmpty: () => void;
   clearCalibration: () => void;
@@ -74,6 +95,7 @@ export const useArduinoSerial = create<ArduinoSerialStore>((set, get) => ({
   liveHeightCm: null,
   liveDistanceCm: null,
   emptyDistanceCm: null,
+  autoMeasure: false,
 
   initSupport: () => {
     if (typeof navigator === "undefined") return;
@@ -89,6 +111,10 @@ export const useArduinoSerial = create<ArduinoSerialStore>((set, get) => ({
 
   setAutoCaptureHandler: (handler) => {
     autoCaptureHandler = handler;
+  },
+
+  setMeasuredHandler: (handler) => {
+    measuredHandler = handler;
   },
 
   calibrateEmpty: () => {
@@ -174,6 +200,7 @@ export const useArduinoSerial = create<ArduinoSerialStore>((set, get) => ({
         lastRawLine: "",
         liveHeightCm: null,
         liveDistanceCm: null,
+        autoMeasure: false,
       });
 
       const decoder = new TextDecoder();
@@ -185,6 +212,11 @@ export const useArduinoSerial = create<ArduinoSerialStore>((set, get) => ({
           detectionState.sampleCount = 0;
           detectionState.bestHeight = 0;
           detectionState.emptyCount += 1;
+          if (get().autoMeasure) {
+            detectionState.locked = false;
+            set({ liveHeightCm: null });
+            return;
+          }
           let nextLog = get().log;
           if (detectionState.locked) {
             detectionState.locked = false;
@@ -197,14 +229,14 @@ export const useArduinoSerial = create<ArduinoSerialStore>((set, get) => ({
         }
 
         if (height > 60) {
-          set({ log: `Pembacaan diabaikan (${height.toFixed(1)} cm di luar batas 3 sampai 60 cm).` });
+          set({ log: `Pembacaan diabaikan (${height.toFixed(1)} cm di luar batas ${MIN_BOTTLE_CM} sampai 60 cm).` });
           return;
         }
 
         detectionState.emptyCount = 0;
         if (detectionState.locked) return;
 
-        if (autoCaptureHandler) {
+        if (autoCaptureHandler && !get().autoMeasure) {
           detectionState.sampleCount += 1;
           detectionState.bestHeight = Math.max(detectionState.bestHeight, height);
           if (detectionState.sampleCount >= 2) {
@@ -220,10 +252,29 @@ export const useArduinoSerial = create<ArduinoSerialStore>((set, get) => ({
           }
         }
 
+        set(
+          get().autoMeasure
+            ? { liveHeightCm: height }
+            : { liveHeightCm: height, log: `Botol di alas terbaca ${height.toFixed(1)} cm. Tekan Deteksi Ukuran Botol untuk mengambil ukuran.` },
+        );
+      };
+
+      const applyFinalHeight = (sketchHeight: number) => {
+        const empty = get().emptyDistanceCm;
+        const offset = empty !== null && detectionState.firmwareBase !== null ? empty - detectionState.firmwareBase : 0;
+        const height = Math.round((sketchHeight + offset) * 10) / 10;
+        if (!Number.isFinite(height) || height > 60) return;
+        if (height < MIN_BOTTLE_CM) {
+          set({ log: `Terbaca ${height.toFixed(1)} cm, di bawah ${MIN_BOTTLE_CM} cm jadi tidak dihitung.` });
+          return;
+        }
+        // Dikunci sampai alas kosong supaya botol yang tersangkut tidak tercatat dua kali.
+        detectionState.locked = true;
         set({
           liveHeightCm: height,
-          log: `Botol di alas terbaca ${height.toFixed(1)} cm. Tekan Deteksi Ukuran Botol untuk mengambil ukuran.`,
+          log: `Botol ${height.toFixed(1)} cm tercatat. Tunggu tulisan siap sebelum menaruh botol berikutnya.`,
         });
+        (measuredHandler ?? autoCaptureHandler)?.(height);
       };
 
       while (running) {
@@ -241,9 +292,33 @@ export const useArduinoSerial = create<ArduinoSerialStore>((set, get) => ({
 
           set({ lastRawLine: line });
 
+          if (/^(?:Smart Bin Started|Jarak Sensor\s*:)/i.test(line) && !get().autoMeasure) set({ autoMeasure: true });
+
+          const status = FIRMWARE_STATUS.find(([pattern]) => pattern.test(line));
+          if (status) {
+            set({ log: status[1] });
+            continue;
+          }
+
+          if (/^Pembacaan sensor gagal/i.test(line)) {
+            set({ liveHeightCm: null, liveDistanceCm: null, log: "Sensor gagal membaca. Periksa posisi sensor dan kabelnya." });
+            continue;
+          }
+
+          if (/Smart Bin Started/i.test(line)) {
+            detectionState = initialDetection();
+            set({
+              liveHeightCm: null,
+              liveDistanceCm: null,
+              log: "Sensor dan flap aktif. Taruh botol di alas; botol diukur dan tercatat otomatis.",
+            });
+            continue;
+          }
+
           if (/Ultrasonic Sensor Started/i.test(line)) {
             detectionState = initialDetection();
             set({
+              autoMeasure: false,
               liveHeightCm: null,
               liveDistanceCm: null,
               log: "Sensor ultrasonik aktif. Taruh botol di alas, lalu tekan Deteksi Ukuran Botol.",
@@ -271,12 +346,19 @@ export const useArduinoSerial = create<ArduinoSerialStore>((set, get) => ({
             continue;
           }
 
-          const distanceMatch = line.match(/Jarak\s*[:=]\s*(-?\d+(?:[.,]\d+)?)\s*(?:cm)?/i);
+          const finalMatch = line.match(/tinggi\s+botol\s+setelah\s+pengukuran\s*[:=]\s*(-?\d+(?:[.,]\d+)?)/i);
+          if (finalMatch) {
+            applyFinalHeight(Number(finalMatch[1].replace(",", ".")));
+            continue;
+          }
+
+          const distanceMatch = line.match(/Jarak(?:\s+Sensor)?\s*[:=]\s*(-?\d+(?:[.,]\d+)?)\s*(?:cm)?/i);
           if (distanceMatch) {
             const distance = Number(distanceMatch[1].replace(",", "."));
             const validDist = Number.isFinite(distance) && distance >= 0.5 && distance <= 400;
             const roundedDist = validDist ? Math.round(distance * 10) / 10 : null;
             set({ liveDistanceCm: roundedDist });
+            detectionState.lastDistance = validDist ? distance : null;
 
             const calEmpty = get().emptyDistanceCm;
             if (validDist && calEmpty !== null) {
@@ -290,9 +372,12 @@ export const useArduinoSerial = create<ArduinoSerialStore>((set, get) => ({
             line.match(/tinggi\s+botol\s*[:=]\s*(-?\d+(?:[.,]\d+)?)\s*(?:cm)?/i) ??
             line.match(/(?:TINGGI|HEIGHT|KIRIM)\s*[:=]\s*(-?\d+(?:[.,]\d+)?)\s*(?:cm)?/i);
 
-          if (heightMatch && get().emptyDistanceCm === null) {
+          if (heightMatch) {
             const parsedHeight = Number(heightMatch[1].replace(",", "."));
-            applyHeightSample(parsedHeight);
+            if (detectionState.lastDistance !== null && parsedHeight > 0) {
+              detectionState.firmwareBase = detectionState.lastDistance + parsedHeight;
+            }
+            if (get().emptyDistanceCm === null) applyHeightSample(parsedHeight);
           }
         }
       }

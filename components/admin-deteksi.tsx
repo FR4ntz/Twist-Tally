@@ -17,7 +17,7 @@ import { useArduinoSerial } from "@/lib/arduino-serial";
 import { useCelebration } from "@/lib/celebrate";
 import { fillPercent, formatNumber } from "@/lib/format";
 import { useCollection, useDoc, useNow, useOrigin, useVisitorInfo } from "@/lib/hooks";
-import { readBottle, sortTiers, sumPoints, tierForHeight, withDefaults } from "@/lib/points";
+import { MIN_BOTTLE_CM, readBottle, sortTiers, sumPoints, tierForHeight, withDefaults } from "@/lib/points";
 import type { Bin, BottleReading, Deposit, PointsSettings } from "@/lib/types";
 import { BinArt } from "./bin-art";
 import { Bottle, BottleTrio } from "./bottle-art";
@@ -83,6 +83,8 @@ export function AdminDeteksi() {
   const consumeCurrentBottle = useArduinoSerial((s) => s.consumeCurrentBottle);
   const calibrateEmpty = useArduinoSerial((s) => s.calibrateEmpty);
   const clearCalibration = useArduinoSerial((s) => s.clearCalibration);
+  const setMeasuredHandler = useArduinoSerial((s) => s.setMeasuredHandler);
+  const autoMeasure = useArduinoSerial((s) => s.autoMeasure) && serialStatus === "connected" && !demoMode;
 
   const sentDoc = useDoc<Deposit>(sentDeposit ? `deposits/${sentDeposit.depositId}` : null);
   const celebratedRef = useRef<string | null>(null);
@@ -107,7 +109,7 @@ export function AdminDeteksi() {
   const effectiveHeight = demoMode ? demoHeightCm : liveHeightCm;
   const effectiveDistance = demoMode
     ? demoHeightCm !== null
-      ? Math.max(2, Math.round((35 - demoHeightCm) * 10) / 10)
+      ? Math.max(2, Math.round((30 - demoHeightCm) * 10) / 10)
       : null
     : liveDistanceCm;
 
@@ -146,7 +148,7 @@ export function AdminDeteksi() {
     if (nowMs - prev.at < 450 && prev.height !== null && liveHeightCm !== null) return;
 
     lastBroadcastRef.current = { at: nowMs, height: liveHeightCm };
-    if (liveHeightCm === null || liveHeightCm < 3) {
+    if (liveHeightCm === null || liveHeightCm < MIN_BOTTLE_CM) {
       publishLiveSensor(activeBinId, null).catch(() => {});
       return;
     }
@@ -159,6 +161,29 @@ export function AdminDeteksi() {
       source: "arduino",
     }).catch(() => {});
   }, [activeBinId, serialStatus, demoMode, liveHeightCm, liveDistanceCm, tiers]);
+
+  function commitBottle(heightCm: number) {
+    if (!bin) return;
+    const item = readBottle(heightCm, tiers);
+    const nextBasket = [...basket, item];
+    setBasket(nextBasket);
+    setSentDeposit(null);
+    setDrop((d) => ({ id: (d?.id ?? 0) + 1 }));
+    if (session) syncSessionBasket(bin.id, nextBasket).catch(() => {});
+    toast.ok(`Botol #${nextBasket.length} ditambahkan: ${heightCm.toFixed(1)} cm (${item.tier}, +${item.points} poin).`);
+  }
+
+  // Hasil dari sketch ber-flap datang di luar render, jadi pencatatnya disimpan di ref agar memakai daftar terbaru.
+  const recordMeasuredRef = useRef<(heightCm: number) => void>(() => {});
+  useEffect(() => {
+    recordMeasuredRef.current = (heightCm) => {
+      if (!demoMode) commitBottle(heightCm);
+    };
+  });
+  useEffect(() => {
+    setMeasuredHandler((heightCm) => recordMeasuredRef.current(heightCm));
+    return () => setMeasuredHandler(null);
+  }, [setMeasuredHandler]);
 
   if (bins.loading || settingsDoc.loading) {
     return (
@@ -201,7 +226,7 @@ export function AdminDeteksi() {
     );
   }
 
-  const hasLiveBottle = effectiveHeight !== null && Number.isFinite(effectiveHeight) && effectiveHeight >= 3;
+  const hasLiveBottle = effectiveHeight !== null && Number.isFinite(effectiveHeight) && effectiveHeight >= MIN_BOTTLE_CM;
   const activeHeight = hasLiveBottle ? Math.min(60, Math.round(effectiveHeight * 10) / 10) : null;
   const reading = activeHeight !== null ? readBottle(activeHeight, tiers) : null;
   const liveTier = activeHeight !== null ? tierForHeight(activeHeight, tiers) : null;
@@ -247,24 +272,16 @@ export function AdminDeteksi() {
   }
 
   function addDetectedBottle() {
-    if (!bin || activeHeight === null || activeHeight < 3 || scanning) return;
+    if (!bin || activeHeight === null || activeHeight < MIN_BOTTLE_CM || scanning) return;
     setScanning(true);
     if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(25);
     const captured = Math.round(activeHeight * 10) / 10;
     if (scanTimerRef.current) clearTimeout(scanTimerRef.current);
     scanTimerRef.current = setTimeout(() => {
       setScanning(false);
-      const item = readBottle(captured, tiers);
-      const nextBasket = [...basket, item];
-      setBasket(nextBasket);
-      setSentDeposit(null);
-      setDrop((d) => ({ id: (d?.id ?? 0) + 1 }));
       if (!demoMode) consumeCurrentBottle(false);
       setDemoHeightCm(null);
-      if (session) {
-        syncSessionBasket(bin.id, nextBasket).catch(() => {});
-      }
-      toast.ok(`Botol #${nextBasket.length} ditambahkan: ${captured.toFixed(1)} cm (${item.tier}, +${item.points} poin).`);
+      commitBottle(captured);
     }, 520);
   }
 
@@ -697,12 +714,12 @@ export function AdminDeteksi() {
             <Button
               variant="thread"
               loading={scanning}
-              disabled={activeHeight === null}
+              disabled={activeHeight === null || autoMeasure}
               onClick={addDetectedBottle}
               className="min-h-16 w-full text-xl shadow-[0_4px_0_var(--ink)]"
             >
               <Icon name="plus" size={22} />
-              {scanning ? "Mengukur Botol..." : "Deteksi & Tambah Botol"}
+              {autoMeasure ? "Botol tercatat otomatis" : scanning ? "Mengukur Botol..." : "Deteksi & Tambah Botol"}
             </Button>
 
             {demoMode && (
@@ -737,7 +754,7 @@ export function AdminDeteksi() {
                   <span>Atur tinggi manual: {demoHeightCm !== null ? `${demoHeightCm.toFixed(1)} cm` : "Kosong"}</span>
                   <input
                     type="range"
-                    min={5}
+                    min={MIN_BOTTLE_CM}
                     max={34}
                     step={0.5}
                     value={demoHeightCm ?? 5}
@@ -757,7 +774,7 @@ export function AdminDeteksi() {
                     tier.upToCm === null
                       ? `> ${tiers[idx - 1]?.upToCm ?? 0} cm`
                       : idx === 0
-                        ? `5 - ${tier.upToCm} cm`
+                        ? `${MIN_BOTTLE_CM} - ${tier.upToCm} cm`
                         : `${(tiers[idx - 1]?.upToCm ?? 0) + 1} - ${tier.upToCm} cm`;
                   const previewHeight = idx === 0 ? 30 : idx === 1 ? 40 : 50;
                   return (
@@ -1011,7 +1028,11 @@ export function AdminDeteksi() {
                     </p>
                     <p className="mt-1.5 text-sm text-ink-soft">
                       {session
-                        ? `Taruh botol di atas alas lalu tekan Deteksi & Tambah Botol. Kamu bisa menambahkan lebih dari 1 botol sebelum mengirim poin. ${bottleRules}`
+                        ? `${
+                            autoMeasure
+                              ? "Taruh satu botol di atas alas dan tunggu. Botol diukur, tercatat otomatis, lalu flap menurunkannya. Taruh botol berikutnya setelah muncul tulisan siap."
+                              : "Taruh botol di atas alas lalu tekan Deteksi & Tambah Botol. Kamu bisa menambahkan lebih dari 1 botol sebelum mengirim poin."
+                          } ${bottleRules}`
                         : "Setelah akun terhubung lewat QR di atas, setiap botol yang dideteksi akan masuk ke daftar setor pengguna."}
                     </p>
                   </div>
